@@ -82,25 +82,10 @@ interface ChartingDraft {
   saved: boolean
 }
 
-interface ChartingStat {
-  open?: number
-  open_pnl?: number
-  trades_today?: number
-  pnl_today?: number
-  trade_limit?: number
-  running_limit?: number
-  max_profit?: number
-  max_loss?: number
-  status?: string
-  admin_status?: string
-  stopped?: string
-}
-
 interface ChartingState {
   username: string
   order: string[]
   tagOptions: string[]
-  stats: Record<string, ChartingStat>
   drafts: Record<string, ChartingDraft>
   symbolOptions: Record<string, string[]>
 }
@@ -122,7 +107,6 @@ async function fetchChartingData(username: string): Promise<ChartingState | null
     username,
     order,
     tagOptions: Array.isArray(d.Tags) ? d.Tags : [],
-    stats: d.Stats || {},
     drafts: {},
     symbolOptions: {},
   }
@@ -237,47 +221,6 @@ function ChartingInfoTip({ tip }: { tip: string }) {
   )
 }
 
-function ChartingStatsLine({ st }: { st?: ChartingStat }) {
-  if (!st) return null
-  const pnl = Number(st.pnl_today || 0)
-  const open = Number(st.open || 0)
-  const stopped = st.stopped || ''
-  const labels: Record<string, string> = {
-    off: 'Trade Status OFF',
-    admin_off: 'Admin Signal OFF',
-    max_profit: 'Max Profit reached — paused',
-    max_loss: 'Max Loss reached — paused',
-    trade_limit: 'Trade/Day limit reached',
-    running_limit: 'Running Trade limit reached',
-  }
-  return (
-    <>
-      <b>
-        {Number(st.trades_today || 0)}/{Number(st.trade_limit || 0)}
-      </b>{' '}
-      trades today ·{' '}
-      <b>
-        {open}/{Number(st.running_limit || 0)}
-      </b>{' '}
-      open · P&amp;L <b className={pnl >= 0 ? 'text-green' : 'text-red'}>{fmtMoney(pnl)}</b>
-      {open > 0 && (
-        <>
-          {' · '}Open P&amp;L {fmtMoney(Number(st.open_pnl || 0))}
-        </>
-      )}{' '}
-      {stopped ? (
-        <span className="ml-1 inline-block rounded-full bg-amber-100 px-2 py-[1px] text-[10.5px] font-extrabold text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
-          {labels[stopped] || stopped}
-        </span>
-      ) : (
-        <span className="ml-1 inline-block rounded-full bg-emerald-100 px-2 py-[1px] text-[10.5px] font-extrabold text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300">
-          Bot active
-        </span>
-      )}
-    </>
-  )
-}
-
 interface ChartingCardProps {
   c: ChartingState
   dr: ChartingDraft
@@ -324,7 +267,6 @@ function ChartingCard({
   const remTags = allTags.filter((t) => !dr.tags.includes(t))
   const symOpts = c.symbolOptions[seg] || []
   const remSyms = symOpts.filter((s) => !dr.symbols.includes(s))
-  const st = (c.stats || {})[seg]
   const tagPlaceholder = allTags.length ? (remTags.length ? 'Select...' : 'All selected') : 'No Strategy Tags allotted — ask Admin'
   const symPlaceholder = remSyms.length ? 'Select Symbol' : 'No symbols'
 
@@ -545,9 +487,6 @@ function ChartingCard({
           Save Changes
         </Button>
 
-        <div className="mt-2.5 rounded-[9px] border border-dashed border-line bg-soft px-2.5 py-2 text-[11.8px] leading-[1.7] text-ink2">
-          <ChartingStatsLine st={st} />
-        </div>
       </div>
     </div>
   )
