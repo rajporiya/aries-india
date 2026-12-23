@@ -1,0 +1,120 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 5836 >>
+stream
+0.392 0.455 0.545 rg 0 746.00 595 96 re f
+1 1 1 rg BT /F2 9 Tf 46 810 Td (ARIES INDIA RESEARCH - BROKER DEMAT CONNECTION GUIDE) Tj ET
+1 1 1 rg BT /F2 18 Tf 46 786 Td (Other Broker - Demat / API Connection Guide) Tj ET
+0.90 0.95 1 rg BT /F1 9 Tf 46 768 Td (How to create API keys in Other Broker and connect your demat account to the algo platform) Tj ET
+0.12 0.16 0.22 rg
+0.392 0.455 0.545 rg BT /F2 13.0 Tf 46 712.00 Td (1. Overview) Tj ET
+0.392 0.455 0.545 RG 0.8 w 46 708.00 m 549 708.00 l S
+0.120 0.160 0.220 rg BT /F1 10.0 Tf 46 694.00 Td (Use this option if your broker is not listed. Enter your Client ID, API Key and secret so the) Tj ET
+0.120 0.160 0.220 rg BT /F1 10.0 Tf 46 679.80 Td (account is connected in the panel. Live execution for other brokers requires a dedicated adapter) Tj ET
+0.120 0.160 0.220 rg BT /F1 10.0 Tf 46 665.60 Td (built from your broker's API documentation; until then orders run in paper mode with full) Tj ET
+0.120 0.160 0.220 rg BT /F1 10.0 Tf 46 651.40 Td (order/response logging.) Tj ET
+0.392 0.455 0.545 rg BT /F2 9.5 Tf 46 634.20 Td (Adapter status in this build: Credentials + connection supported; orders use paper fallback) Tj ET
+0.392 0.455 0.545 rg BT /F2 13.0 Tf 46 608.50 Td (2. Credentials required in the panel) Tj ET
+0.392 0.455 0.545 RG 0.8 w 46 604.50 m 549 604.50 l S
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 590.50 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 590.50 Td (Client / User ID) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 576.80 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 576.80 Td (API Key) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 563.10 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 563.10 Td (API Secret / Password \(optional\)) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 549.40 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 549.40 Td (Access Token \(optional, if your broker uses token auth\)) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 46 532.70 Td (Token / session validity: Depends on your broker; most Indian brokers issue daily tokens \(valid until) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 46 519.00 Td (next morning\).) Tj ET
+0.392 0.455 0.545 rg BT /F2 13.0 Tf 46 493.30 Td (3. Step-by-step: create API keys and connect) Tj ET
+0.392 0.455 0.545 RG 0.8 w 46 489.30 m 549 489.30 l S
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 475.30 Td (1. Check your broker's API access) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 461.10 Td (Ask your broker or check their app/website for 'API trading', 'Developer API' or 'Algo API'. APIs are) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 447.40 Td (usually free but may require enabling API trading and a static IP whitelist.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 431.70 Td (2. Generate credentials) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 417.50 Td (Create an API app in the broker's developer portal to get an API Key and Secret. Generate an access) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 403.80 Td (token through the broker's login/OAuth flow if required.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 388.10 Td (3. Fill Set API Key) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 373.90 Td (In the panel click Set API Key -> Other Broker. Enter Client/User ID, API Key, API Secret/Password and) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 360.20 Td (\(if available\) Access Token. Save.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 344.50 Td (4. Turn ON Live Trading) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 330.30 Td (Switch Live Trading ON. The account is marked connected.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 314.60 Td (5. Order mode) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 300.40 Td (Orders for 'Other Broker' run in paper mode with realistic simulated fills and are logged in Orders /) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 286.70 Td (Trade Response. To enable live orders, send your broker's API documentation \(base URL, auth,) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 273.00 Td (place-order and positions endpoints\) to the platform admin so a dedicated adapter can be added.) Tj ET
+0.392 0.455 0.545 rg BT /F2 13.0 Tf 46 246.30 Td (4. API details used by the panel) Tj ET
+0.392 0.455 0.545 RG 0.8 w 46 242.30 m 549 242.30 l S
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 228.30 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 228.30 Td (Generic credentials saved encrypted in broker_accounts.) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 214.60 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 214.60 Td (No live adapter in this build - paper execution fallback with full logging.) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 200.90 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 200.90 Td (Common broker API docs: Angel One SmartAPI, Zerodha Kite Connect, DhanHQ v2, Fyers API v3, Upstox API,) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 187.20 Td (Alice Blue v2, Groww Trade API, ICICI Breeze, 5paisa Xstream, Kotak Neo.) Tj ET
+0.392 0.455 0.545 rg BT /F2 13.0 Tf 46 161.50 Td (5. Troubleshooting) Tj ET
+0.392 0.455 0.545 RG 0.8 w 46 157.50 m 549 157.50 l S
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 143.50 Td (Problem: Broker not listed) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 129.60 Td (Fix: Choose Other Broker and save credentials; contact support with your broker's API docs to add a) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 115.90 Td (live adapter.) Tj ET
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 100.20 Td (Problem: Orders are paper) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 86.30 Td (Fix: Other Broker has no live adapter in this build - orders are simulated and logged as PAPER.) Tj ET
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 70.60 Td (Problem: Credentials not verifying) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 46 24 Td (Generated by Aries India Research panel - verify details with your broker's official API portal) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 507 24 Td (Page 1) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 1379 >>
+stream
+0.392 0.455 0.545 rg 0 746.00 595 96 re f
+1 1 1 rg BT /F2 9 Tf 46 810 Td (ARIES INDIA RESEARCH - BROKER DEMAT CONNECTION GUIDE) Tj ET
+1 1 1 rg BT /F2 18 Tf 46 786 Td (Other Broker - Demat / API Connection Guide) Tj ET
+0.90 0.95 1 rg BT /F1 9 Tf 46 768 Td (How to create API keys in Other Broker and connect your demat account to the algo platform) Tj ET
+0.12 0.16 0.22 rg
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 724.00 Td (Fix: The panel accepts saved credentials for Other Broker without live verification; live verification) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 710.30 Td (needs a broker adapter.) Tj ET
+0.392 0.455 0.545 rg BT /F2 13.0 Tf 46 682.60 Td (6. Official documentation & portal) Tj ET
+0.392 0.455 0.545 RG 0.8 w 46 678.60 m 549 678.60 l S
+0.350 0.400 0.460 rg BT /F1 9.0 Tf 46 658.60 Td (Security note: never share your API secret / access token. The panel encrypts broker credentials at rest and) Tj ET
+0.350 0.400 0.460 rg BT /F1 9.0 Tf 46 645.40 Td (never returns secret fields to the browser. Regenerate tokens according to your broker's expiry policy \(most) Tj ET
+0.350 0.400 0.460 rg BT /F1 9.0 Tf 46 632.20 Td (Indian brokers expire tokens daily\).) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 46 24 Td (Generated by Aries India Research panel - verify details with your broker's official API portal) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 507 24 Td (Page 2) Tj ET
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000000272 00000 n 
+0000000408 00000 n 
+0000006296 00000 n 
+0000006432 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+7863
+%%EOF

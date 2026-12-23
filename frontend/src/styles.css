@@ -1,0 +1,323 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where([data-theme='deepmind'], [data-theme='deepmind'] *, [data-theme='quantdesk'], [data-theme='quantdesk'] *));
+
+@theme {
+  --font-sans: 'Segoe UI', 'Inter', system-ui, -apple-system, Arial, sans-serif;
+  --font-display: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: Consolas, 'Cascadia Mono', 'SFMono-Regular', Menlo, monospace;
+
+  --color-page: #f1f5f9;
+  --color-card: #ffffff;
+  --color-soft: #f8fafc;
+  --color-ink: #0f172a;
+  --color-ink2: #334155;
+  --color-muted: #64748b;
+  --color-line: #e2e8f0;
+  --color-line2: #eef2f7;
+  --color-field: #cbd5e1;
+  --color-fieldbg: #ffffff;
+  --color-teal: #0d9488;
+  --color-teal-d: #0f766e;
+  --color-cyan: #0891b2;
+  --color-sky: #0ea5e9;
+  --color-blue: #2563eb;
+  --color-amber: #d97706;
+  --color-indigo: #4f46e5;
+  --color-green: #16a34a;
+  --color-red: #dc2626;
+  --color-navy: #0b1220;
+  --color-success: #16a34a;
+  --color-danger: #dc2626;
+
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.04);
+  --shadow-float: 0 20px 60px rgba(15, 23, 42, 0.28);
+}
+
+/* Theme palettes (matches the original Branding & Themes page). */
+html[data-theme='tradedesk'] {
+  --color-page: #eaf2fb;
+  --color-card: #ffffff;
+  --color-soft: #e8f0fa;
+  --color-ink: #0b2545;
+  --color-ink2: #1e3a5f;
+  --color-muted: #5b7290;
+  --color-line: #d6e3f3;
+  --color-line2: #e8f0fa;
+  --color-teal: #1d4ed8;
+  --color-teal-d: #1e40af;
+  --color-cyan: #0284c7;
+  --color-sky: #0ea5e9;
+  --color-blue: #2563eb;
+  --color-amber: #b45309;
+  --color-indigo: #4338ca;
+  --color-green: #15803d;
+  --color-red: #dc2626;
+  --color-navy: #0b2545;
+  --shadow-card: 0 1px 2px rgba(11, 37, 69, 0.06), 0 4px 14px rgba(11, 37, 69, 0.06);
+}
+
+html[data-theme='deepmind'] {
+  color-scheme: dark;
+  --color-page: #0b1020;
+  --color-card: #131a2e;
+  --color-soft: #1b2440;
+  --color-ink: #eef2ff;
+  --color-ink2: #c7d2fe;
+  --color-muted: #94a3b8;
+  --color-line: #26304d;
+  --color-line2: #1b2440;
+  --color-field: #334166;
+  --color-fieldbg: #0c1324;
+  --color-teal: #818cf8;
+  --color-teal-d: #6366f1;
+  --color-cyan: #22d3ee;
+  --color-sky: #38bdf8;
+  --color-blue: #60a5fa;
+  --color-amber: #fbbf24;
+  --color-indigo: #a78bfa;
+  --color-green: #34d399;
+  --color-red: #fb7185;
+  --color-navy: #070b16;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+
+html[data-theme='quantdesk'] {
+  color-scheme: dark;
+  --color-page: #070c0a;
+  --color-card: #0f1714;
+  --color-soft: #16241f;
+  --color-ink: #e6f5ee;
+  --color-ink2: #b7d6c9;
+  --color-muted: #7d9c8f;
+  --color-line: #1e2f29;
+  --color-line2: #16241f;
+  --color-field: #2a4239;
+  --color-fieldbg: #0a120f;
+  --color-teal: #10b981;
+  --color-teal-d: #059669;
+  --color-cyan: #34d399;
+  --color-sky: #2dd4bf;
+  --color-blue: #22c55e;
+  --color-amber: #f59e0b;
+  --color-indigo: #14b8a6;
+  --color-green: #34d399;
+  --color-red: #f87171;
+  --color-navy: #050907;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 28px rgba(0, 0, 0, 0.32);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  html[data-theme='quantdesk'] body {
+    font-family: Consolas, 'Cascadia Mono', 'Segoe UI', monospace;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5 {
+    color: var(--color-ink);
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  input[type='date'],
+  input[type='datetime-local'],
+  input[type='time'] {
+    color-scheme: inherit;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-teal) 28%, transparent);
+  }
+}
+
+@layer utilities {
+  .thin-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-muted) 35%, transparent) transparent;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .brand-gradient {
+    background-image: linear-gradient(135deg, #0d9488, #0891b2);
+  }
+
+  html[data-theme='tradedesk'] .brand-gradient {
+    background-image: linear-gradient(135deg, #1d4ed8, #0ea5e9);
+  }
+
+  html[data-theme='deepmind'] .brand-gradient {
+    background-image: linear-gradient(135deg, #6366f1, #22d3ee);
+  }
+
+  html[data-theme='quantdesk'] .brand-gradient {
+    background-image: linear-gradient(135deg, #059669, #34d399);
+  }
+
+  .login-hero-bg {
+    background:
+      radial-gradient(circle at 92% -4%, rgba(56, 189, 248, 0.28), transparent 36%),
+      radial-gradient(circle at -4% 100%, rgba(16, 185, 129, 0.22), transparent 34%),
+      linear-gradient(150deg, #07111f 0%, #0d2b4a 55%, #0b4a63 100%);
+  }
+
+  html[data-theme='tradedesk'] .login-hero-bg {
+    background:
+      radial-gradient(circle at 92% -4%, rgba(56, 189, 248, 0.28), transparent 36%),
+      radial-gradient(circle at -4% 100%, rgba(16, 185, 129, 0.22), transparent 34%),
+      linear-gradient(150deg, #06182f 0%, #0b2f5c 55%, #1d4ed8 100%);
+  }
+
+  html[data-theme='deepmind'] .login-hero-bg {
+    background:
+      radial-gradient(circle at 92% -4%, rgba(129, 140, 248, 0.32), transparent 36%),
+      radial-gradient(circle at -4% 100%, rgba(34, 211, 238, 0.2), transparent 34%),
+      linear-gradient(150deg, #060a16 0%, #151b3b 55%, #0e3a52 100%);
+  }
+
+  html[data-theme='quantdesk'] .login-hero-bg {
+    background:
+      radial-gradient(circle at 92% -4%, rgba(16, 185, 129, 0.28), transparent 36%),
+      radial-gradient(circle at -4% 100%, rgba(52, 211, 153, 0.16), transparent 34%),
+      linear-gradient(150deg, #040806 0%, #0a2018 55%, #064e3b 100%);
+  }
+
+  .welcome-banner-bg {
+    background:
+      radial-gradient(circle at 94% 0%, rgba(56, 189, 248, 0.25), transparent 30%),
+      linear-gradient(135deg, #07111f 0%, #0d2b4a 55%, #0b4a63 100%);
+  }
+
+  .ticker-marquee {
+    animation: tickerMove 60s linear infinite;
+  }
+
+  .ticker-host:hover .ticker-marquee {
+    animation-play-state: paused;
+  }
+
+  .animate-pop {
+    animation: pop 0.16s ease-out;
+  }
+
+  .animate-fade {
+    animation: fadeIn 0.16s ease-out;
+  }
+
+  .animate-live-dot {
+    animation: livePulse 1.4s infinite;
+  }
+}
+
+@keyframes tickerMove {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.97);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes livePulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(16, 185, 129, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes flashUp {
+  0% {
+    background-color: rgba(16, 185, 129, 0.42);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes flashDown {
+  0% {
+    background-color: rgba(239, 68, 68, 0.42);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes spinSlow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-flash-up {
+  animation: flashUp 1.05s ease-out;
+}
+.animate-flash-down {
+  animation: flashDown 1.05s ease-out;
+}
+.animate-spin-slow {
+  animation: spinSlow 0.8s linear infinite;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

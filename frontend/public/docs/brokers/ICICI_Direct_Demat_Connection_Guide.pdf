@@ -1,0 +1,140 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 6276 >>
+stream
+0.976 0.451 0.086 rg 0 746.00 595 96 re f
+1 1 1 rg BT /F2 9 Tf 46 810 Td (ARIES INDIA RESEARCH - BROKER DEMAT CONNECTION GUIDE) Tj ET
+1 1 1 rg BT /F2 18 Tf 46 786 Td (ICICI Direct - Demat / API Connection Guide) Tj ET
+0.90 0.95 1 rg BT /F1 9 Tf 46 768 Td (How to create API keys in ICICI Direct and connect your demat account to the algo platform) Tj ET
+0.12 0.16 0.22 rg
+0.976 0.451 0.086 rg BT /F2 13.0 Tf 46 712.00 Td (1. Overview) Tj ET
+0.976 0.451 0.086 RG 0.8 w 46 708.00 m 549 708.00 l S
+0.120 0.160 0.220 rg BT /F1 10.0 Tf 46 694.00 Td (ICICI Direct Breeze API provides an App Key, Secret Key and a daily API_Session / session token. The) Tj ET
+0.120 0.160 0.220 rg BT /F1 10.0 Tf 46 679.80 Td (panel stores these credentials securely and connects the account; orders use paper execution until a) Tj ET
+0.120 0.160 0.220 rg BT /F1 10.0 Tf 46 665.60 Td (live Breeze signed-session adapter is enabled for your account.) Tj ET
+0.976 0.451 0.086 rg BT /F2 9.5 Tf 46 648.40 Td (Adapter status in this build: Credentials + connection supported; orders use paper fallback) Tj ET
+0.976 0.451 0.086 rg BT /F2 13.0 Tf 46 622.70 Td (2. Credentials required in the panel) Tj ET
+0.976 0.451 0.086 RG 0.8 w 46 618.70 m 549 618.70 l S
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 604.70 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 604.70 Td (User ID \(ICICI Direct user ID\)) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 591.00 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 591.00 Td (App API Key \(Breeze app key\)) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 577.30 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 577.30 Td (Secret Key \(Breeze app secret\)) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 563.60 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 563.60 Td (API Session / Session Token \(from Breeze login or customerdetails exchange\)) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 46 546.90 Td (Token / session validity: Breeze API_Session and session tokens expire daily \(around midnight / early) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 46 533.20 Td (morning IST\).) Tj ET
+0.976 0.451 0.086 rg BT /F2 13.0 Tf 46 507.50 Td (3. Step-by-step: create API keys and connect) Tj ET
+0.976 0.451 0.086 RG 0.8 w 46 503.50 m 549 503.50 l S
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 489.50 Td (1. Open Breeze API) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 475.30 Td (Go to https://api.icicidirect.com/ and log in with your ICICI Direct trading credentials.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 459.60 Td (2. Create / view your app) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 445.40 Td (Open the Apps section, register a new app if needed and copy the API Key \(App Key\) and Secret Key.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 429.70 Td (3. Set redirect URI) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 415.50 Td (While creating the app, set the Redirect URI to your panel's personal URL) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 401.80 Td (\(https://<your-panel>/<username> or https://<your-panel>/backend/broker/callback/<username>\).) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 386.10 Td (4. Generate API_Session) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 371.90 Td (Open the Breeze login URL) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 358.20 Td (https://api.icicidirect.com/apiuser/login?api_key=<APP_KEY>&redirect_uri=<REDIRECT_URI> and log in.) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 344.50 Td (The redirected URL contains api_session=<API_SESSION>.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 328.80 Td (5. Exchange for Session Token) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 314.60 Td (Call POST https://api.icicidirect.com/breezeapi/api/v1/customerdetails with JSON) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 300.90 Td ({"SessionToken":"<API_SESSION>","AppKey":"<APP_KEY>"} and Breeze signed headers \(X-Checksum = token +) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 287.20 Td (SHA-256\(timestamp + JSON body + Secret Key\), X-Timestamp\). The response returns the session_token.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 271.50 Td (6. Fill Set API Key) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 257.30 Td (In the panel click Set API Key -> ICICI Direct. Enter User ID, App API Key, Secret Key and paste the) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 243.60 Td (API_SESSION or session_token into Auth Key. Save.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 227.90 Td (7. Turn ON Live Trading) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 213.70 Td (Switch Live Trading ON. Credentials are stored encrypted; the panel marks the account connected.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 198.00 Td (8. Live order status) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 183.80 Td (ICICI Breeze live order adapter is not enabled in this build - orders for ICICI accounts are executed) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 170.10 Td (in Paper mode with full order/response logging until the signed-session adapter is activated.) Tj ET
+0.976 0.451 0.086 rg BT /F2 13.0 Tf 46 143.40 Td (4. API details used by the panel) Tj ET
+0.976 0.451 0.086 RG 0.8 w 46 139.40 m 549 139.40 l S
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 125.40 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 125.40 Td (API docs: https://api.icicidirect.com/breezeapi/documents/index.html) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 111.70 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 111.70 Td (Login: https://api.icicidirect.com/apiuser/login?api_key=<APP_KEY>&redirect_uri=<URI>) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 98.00 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 98.00 Td (Session: POST /breezeapi/api/v1/customerdetails {"SessionToken":"...","AppKey":"..."}) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 84.30 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 84.30 Td (Signed headers: X-AppKey, X-SessionToken, X-Timestamp \(ISO8601 UTC\), X-Checksum) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 70.60 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 70.60 Td (Status in this build: connection + credentials supported; live order adapter pending \(paper fallback\).) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 46 24 Td (Generated by Aries India Research panel - verify details with your broker's official API portal) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 507 24 Td (Page 1) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 3186 >>
+stream
+0.976 0.451 0.086 rg 0 746.00 595 96 re f
+1 1 1 rg BT /F2 9 Tf 46 810 Td (ARIES INDIA RESEARCH - BROKER DEMAT CONNECTION GUIDE) Tj ET
+1 1 1 rg BT /F2 18 Tf 46 786 Td (ICICI Direct - Demat / API Connection Guide) Tj ET
+0.90 0.95 1 rg BT /F1 9 Tf 46 768 Td (How to create API keys in ICICI Direct and connect your demat account to the algo platform) Tj ET
+0.12 0.16 0.22 rg
+0.976 0.451 0.086 rg BT /F2 13.0 Tf 46 716.00 Td (5. Troubleshooting) Tj ET
+0.976 0.451 0.086 RG 0.8 w 46 712.00 m 549 712.00 l S
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 698.00 Td (Problem: Breeze API not enabled) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 684.10 Td (Fix: ICICI Direct Breeze API needs to be activated/registered from https://api.icicidirect.com/ with) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 670.40 Td (your ICICI Direct account.) Tj ET
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 654.70 Td (Problem: Invalid checksum) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 640.80 Td (Fix: The checksum must be computed over the exact JSON body and timestamp within 60 seconds of server) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 627.10 Td (time; use the official Breeze SDK if doing it manually.) Tj ET
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 611.40 Td (Problem: Session expired) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 597.50 Td (Fix: Regenerate api_session via the Breeze login URL each morning and paste the fresh session token) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 583.80 Td (into Auth Key.) Tj ET
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 568.10 Td (Problem: Orders not going live) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 554.20 Td (Fix: Live order routing for ICICI is not yet enabled in this build; orders fall back to paper. Contact) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 540.50 Td (support to enable the live adapter.) Tj ET
+0.976 0.451 0.086 rg BT /F2 13.0 Tf 46 512.80 Td (6. Official documentation & portal) Tj ET
+0.976 0.451 0.086 RG 0.8 w 46 508.80 m 549 508.80 l S
+0.120 0.160 0.220 rg BT /F1 9.7 Tf 46 494.80 Td (API documentation: https://api.icicidirect.com/breezeapi/documents/index.html) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.7 Tf 46 480.90 Td (Developer / API portal: https://api.icicidirect.com/) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 467.00 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 467.00 Td (Breeze API portal - https://api.icicidirect.com/) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 453.30 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 453.30 Td (Breeze API reference - https://api.icicidirect.com/breezeapi/documents/index.html) Tj ET
+0.350 0.400 0.460 rg BT /F1 9.0 Tf 46 433.60 Td (Security note: never share your API secret / access token. The panel encrypts broker credentials at rest and) Tj ET
+0.350 0.400 0.460 rg BT /F1 9.0 Tf 46 420.40 Td (never returns secret fields to the browser. Regenerate tokens according to your broker's expiry policy \(most) Tj ET
+0.350 0.400 0.460 rg BT /F1 9.0 Tf 46 407.20 Td (Indian brokers expire tokens daily\).) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 46 24 Td (Generated by Aries India Research panel - verify details with your broker's official API portal) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 507 24 Td (Page 2) Tj ET
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000000272 00000 n 
+0000000408 00000 n 
+0000006736 00000 n 
+0000006872 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+10110
+%%EOF

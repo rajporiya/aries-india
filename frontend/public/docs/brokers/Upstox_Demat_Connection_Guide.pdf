@@ -1,0 +1,144 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 5774 >>
+stream
+0.486 0.227 0.929 rg 0 746.00 595 96 re f
+1 1 1 rg BT /F2 9 Tf 46 810 Td (ARIES INDIA RESEARCH - BROKER DEMAT CONNECTION GUIDE) Tj ET
+1 1 1 rg BT /F2 18 Tf 46 786 Td (Upstox - Demat / API Connection Guide) Tj ET
+0.90 0.95 1 rg BT /F1 9 Tf 46 768 Td (How to create API keys in Upstox and connect your demat account to the algo platform) Tj ET
+0.12 0.16 0.22 rg
+0.486 0.227 0.929 rg BT /F2 13.0 Tf 46 712.00 Td (1. Overview) Tj ET
+0.486 0.227 0.929 RG 0.8 w 46 708.00 m 549 708.00 l S
+0.120 0.160 0.220 rg BT /F1 10.0 Tf 46 694.00 Td (Upstox uses an API Key \(Client ID\), Secret Key and an OAuth access token valid for one day. The) Tj ET
+0.120 0.160 0.220 rg BT /F1 10.0 Tf 46 679.80 Td (panel supports callback auto-exchange and manual access token paste.) Tj ET
+0.486 0.227 0.929 rg BT /F2 9.5 Tf 46 662.60 Td (Adapter status in this build: LIVE adapter enabled) Tj ET
+0.486 0.227 0.929 rg BT /F2 13.0 Tf 46 636.90 Td (2. Credentials required in the panel) Tj ET
+0.486 0.227 0.929 RG 0.8 w 46 632.90 m 549 632.90 l S
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 618.90 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 618.90 Td (User ID \(optional\)) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 605.20 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 605.20 Td (API Key \(Upstox app client ID\)) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 591.50 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 591.50 Td (Secret Key \(app client secret\)) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 577.80 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 577.80 Td (Redirect URI \(set in the Upstox app\)) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 564.10 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 564.10 Td (Access Token \(auto-saved after OAuth or paste manually\)) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 46 547.40 Td (Token / session validity: Upstox access tokens are valid for one trading day \(expire early next morning\).) Tj ET
+0.486 0.227 0.929 rg BT /F2 13.0 Tf 46 521.70 Td (3. Step-by-step: create API keys and connect) Tj ET
+0.486 0.227 0.929 RG 0.8 w 46 517.70 m 549 517.70 l S
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 503.70 Td (1. Open Upstox developer apps) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 489.50 Td (Go to https://account.upstox.com/developer/apps and log in.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 473.80 Td (2. Create an app) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 459.60 Td (Create a new app, copy the API Key \(Client ID\) and Secret Key \(Client Secret\), and set the Redirect) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 445.90 Td (URI to your panel's personal URL \(https://<your-panel>/<username> or) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 432.20 Td (https://<your-panel>/backend/broker/callback/<username>\).) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 416.50 Td (3. Save in the panel) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 402.30 Td (Click Set API Key -> Upstox -> enter API Key, Secret Key, Redirect URI and \(optionally\) User ID. Save.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 386.60 Td (4. Authorise via OAuth) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 372.40 Td (Open) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 358.70 Td (https://api.upstox.com/v2/login/authorization/dialog?client_id=<API_KEY>&redirect_uri=<REDIRECT_URI>&r) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 345.00 Td (esponse_type=code and approve. Upstox redirects to your Redirect URI with ?code=...) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 329.30 Td (5. Automatic or manual token) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 315.10 Td (When the callback reaches the panel with your username, the panel calls POST) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 301.40 Td (https://api.upstox.com/v2/login/authorization/token with code, client_id, client_secret, redirect_uri) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 287.70 Td (and grant_type=authorization_code, then saves access_token in Auth Key. Otherwise paste the access) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 274.00 Td (token manually.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 258.30 Td (6. Turn ON Live Trading) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 244.10 Td (Switch Live Trading ON. The panel verifies with GET /v2/portfolio/short-term-positions \(Authorization:) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 230.40 Td (Bearer <token>\).) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 214.70 Td (7. Order routing) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 200.50 Td (Live orders are sent to POST /v3/order/place with the instrument_token \(e.g. NSE_EQ|INE...\), product) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 186.80 Td (D/I, validity DAY and order_type LIMIT/MARKET.) Tj ET
+0.486 0.227 0.929 rg BT /F2 13.0 Tf 46 160.10 Td (4. API details used by the panel) Tj ET
+0.486 0.227 0.929 RG 0.8 w 46 156.10 m 549 156.10 l S
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 142.10 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 142.10 Td (Base URL: https://api.upstox.com) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 128.40 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 128.40 Td (Auth dialog:) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 114.70 Td (https://api.upstox.com/v2/login/authorization/dialog?client_id=<API_KEY>&redirect_uri=<URI>&response_t) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 101.00 Td (ype=code) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 87.30 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 87.30 Td (Token: POST /v2/login/authorization/token \(form-urlencoded: code, client_id, client_secret,) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 73.60 Td (redirect_uri, grant_type\)) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 46 24 Td (Generated by Aries India Research panel - verify details with your broker's official API portal) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 507 24 Td (Page 1) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 3546 >>
+stream
+0.486 0.227 0.929 rg 0 746.00 595 96 re f
+1 1 1 rg BT /F2 9 Tf 46 810 Td (ARIES INDIA RESEARCH - BROKER DEMAT CONNECTION GUIDE) Tj ET
+1 1 1 rg BT /F2 18 Tf 46 786 Td (Upstox - Demat / API Connection Guide) Tj ET
+0.90 0.95 1 rg BT /F1 9 Tf 46 768 Td (How to create API keys in Upstox and connect your demat account to the algo platform) Tj ET
+0.12 0.16 0.22 rg
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 724.00 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 724.00 Td (Orders: POST /v3/order/place) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 710.30 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 710.30 Td (Positions: GET /v2/portfolio/short-term-positions) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 696.60 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 696.60 Td (Header: Authorization: Bearer <access_token>) Tj ET
+0.486 0.227 0.929 rg BT /F2 13.0 Tf 46 670.90 Td (5. Troubleshooting) Tj ET
+0.486 0.227 0.929 RG 0.8 w 46 666.90 m 549 666.90 l S
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 652.90 Td (Problem: Invalid client id or secret) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 639.00 Td (Fix: Use the API Key / Secret Key from the current Upstox app; recreate the app if the secret is not) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 625.30 Td (visible anymore.) Tj ET
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 609.60 Td (Problem: Access token expired) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 595.70 Td (Fix: Generate a new token via the OAuth dialog and paste it into Auth Key, or re-run the callback.) Tj ET
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 580.00 Td (Problem: Redirect URI mismatch) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 566.10 Td (Fix: The redirect_uri in the auth dialog must exactly match the Redirect URI configured in the Upstox) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 552.40 Td (app and saved in the panel.) Tj ET
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 536.70 Td (Problem: Order rejected \(instrument token\)) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 522.80 Td (Fix: Upstox v3 requires an instrument_token \(ISIN-based key\), not just a trading symbol. Verify the) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 509.10 Td (script's instrument metadata.) Tj ET
+0.486 0.227 0.929 rg BT /F2 13.0 Tf 46 481.40 Td (6. Official documentation & portal) Tj ET
+0.486 0.227 0.929 RG 0.8 w 46 477.40 m 549 477.40 l S
+0.120 0.160 0.220 rg BT /F1 9.7 Tf 46 463.40 Td (API documentation: https://upstox.com/developer/api-documentation/) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.7 Tf 46 449.50 Td (Developer / API portal: https://account.upstox.com/developer/apps) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 435.60 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 435.60 Td (Upstox developer apps - https://account.upstox.com/developer/apps) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 421.90 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 421.90 Td (Upstox API documentation - https://upstox.com/developer/api-documentation/) Tj ET
+0.350 0.400 0.460 rg BT /F1 9.0 Tf 46 402.20 Td (Security note: never share your API secret / access token. The panel encrypts broker credentials at rest and) Tj ET
+0.350 0.400 0.460 rg BT /F1 9.0 Tf 46 389.00 Td (never returns secret fields to the browser. Regenerate tokens according to your broker's expiry policy \(most) Tj ET
+0.350 0.400 0.460 rg BT /F1 9.0 Tf 46 375.80 Td (Indian brokers expire tokens daily\).) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 46 24 Td (Generated by Aries India Research panel - verify details with your broker's official API portal) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 507 24 Td (Page 2) Tj ET
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000000272 00000 n 
+0000000408 00000 n 
+0000006234 00000 n 
+0000006370 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+9968
+%%EOF

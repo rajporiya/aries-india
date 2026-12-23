@@ -1,0 +1,139 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 6066 >>
+stream
+0.051 0.580 0.533 rg 0 746.00 595 96 re f
+1 1 1 rg BT /F2 9 Tf 46 810 Td (ARIES INDIA RESEARCH - BROKER DEMAT CONNECTION GUIDE) Tj ET
+1 1 1 rg BT /F2 18 Tf 46 786 Td (Angel One - Demat / API Connection Guide) Tj ET
+0.90 0.95 1 rg BT /F1 9 Tf 46 768 Td (How to create API keys in Angel One and connect your demat account to the algo platform) Tj ET
+0.12 0.16 0.22 rg
+0.051 0.580 0.533 rg BT /F2 13.0 Tf 46 712.00 Td (1. Overview) Tj ET
+0.051 0.580 0.533 RG 0.8 w 46 708.00 m 549 708.00 l S
+0.120 0.160 0.220 rg BT /F1 10.0 Tf 46 694.00 Td (Angel One SmartAPI uses your Client ID, an App API Key and your trading PIN + TOTP. The panel logs) Tj ET
+0.120 0.160 0.220 rg BT /F1 10.0 Tf 46 679.80 Td (in automatically, caches the JWT session and places orders through SmartAPI.) Tj ET
+0.051 0.580 0.533 rg BT /F2 9.5 Tf 46 662.60 Td (Adapter status in this build: LIVE adapter enabled) Tj ET
+0.051 0.580 0.533 rg BT /F2 13.0 Tf 46 636.90 Td (2. Credentials required in the panel) Tj ET
+0.051 0.580 0.533 RG 0.8 w 46 632.90 m 549 632.90 l S
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 618.90 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 618.90 Td (Client ID \(Angel One trading / login ID\)) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 605.20 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 605.20 Td (App API Key \(from smartapi.angelone.in -> My Apps\)) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 591.50 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 591.50 Td (Trading PIN and TOTP secret \(enter as PIN|BASE32_TOTP_SECRET\)) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 46 574.80 Td (Token / session validity: JWT session is cached by the panel for ~8 hours and refreshed automatically) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 46 561.10 Td (with TOTP.) Tj ET
+0.051 0.580 0.533 rg BT /F2 13.0 Tf 46 535.40 Td (3. Step-by-step: create API keys and connect) Tj ET
+0.051 0.580 0.533 RG 0.8 w 46 531.40 m 549 531.40 l S
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 517.40 Td (1. Open the SmartAPI developer portal) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 503.20 Td (Go to https://smartapi.angelone.in/ and sign in with your Angel One trading account credentials.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 487.50 Td (2. Create an API application) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 473.30 Td (Open My Apps / Create App, give it a name such as 'Aries Algo', and paste your panel's personal) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 459.60 Td (Redirect URL into the Redirect URL field. Ask your Admin/SubAdmin for the Redirect URL \(Clients page) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 445.90 Td (-> URL button\) or use <your-panel>/backend/broker/callback/<username>.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 430.20 Td (3. Enable the required permissions) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 416.00 Td (Enable Trading API \(order placement, positions, holdings\) and any market-data permission you need.) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 402.30 Td (Save the app.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 386.60 Td (4. Copy your credentials) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 372.40 Td (Copy the App API Key \(sometimes called API Key\). Your Client ID is the Angel One client code you log) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 358.70 Td (in with.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 343.00 Td (5. Set up TOTP) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 328.80 Td (In the SmartAPI dashboard / Angel One authenticator setup, generate the TOTP secret \(base32 text, not) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 315.10 Td (the 6-digit code\). Keep it safe - the panel generates the current 6-digit TOTP on each login.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 299.40 Td (6. Fill Set API Key in the panel) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 285.20 Td (Click the key icon \(Set API Key\) in the top bar, choose Angel One, enter Client ID, App API Key and) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 271.50 Td (Password / TOTP as TRADING_PIN|BASE32_TOTP_SECRET. If TOTP is not enabled on your account, enter only) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 257.80 Td (your trading PIN.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 242.10 Td (7. Turn ON Live Trading) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 227.90 Td (Save, then switch the Live Trading toggle ON. The panel calls the SmartAPI login endpoint and verifies) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 214.20 Td (your account with getPosition.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 198.50 Td (8. Enable live order routing) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 184.30 Td (For strategy orders, open Admin -> Engine Worker and switch Live Order Routing ON \(and route the) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 170.60 Td (client's scripts as Live Trade\).) Tj ET
+0.051 0.580 0.533 rg BT /F2 13.0 Tf 46 143.90 Td (4. API details used by the panel) Tj ET
+0.051 0.580 0.533 RG 0.8 w 46 139.90 m 549 139.90 l S
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 125.90 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 125.90 Td (Base URL: https://apiconnect.angelone.in) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 112.20 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 112.20 Td (Login: POST /rest/auth/angelbroking/user/v1/loginByPassword \(clientcode, password, totp\)) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 98.50 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 98.50 Td (Orders: POST /rest/secure/angelbroking/order/v1/placeOrder \(symboltoken is required\)) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 84.80 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 84.80 Td (Positions: POST /rest/secure/angelbroking/order/v1/getPosition) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 71.10 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 71.10 Td (Every order needs the correct symbol token; the panel reads it from the option chain / script) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 46 24 Td (Generated by Aries India Research panel - verify details with your broker's official API portal) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 507 24 Td (Page 1) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 3114 >>
+stream
+0.051 0.580 0.533 rg 0 746.00 595 96 re f
+1 1 1 rg BT /F2 9 Tf 46 810 Td (ARIES INDIA RESEARCH - BROKER DEMAT CONNECTION GUIDE) Tj ET
+1 1 1 rg BT /F2 18 Tf 46 786 Td (Angel One - Demat / API Connection Guide) Tj ET
+0.90 0.95 1 rg BT /F1 9 Tf 46 768 Td (How to create API keys in Angel One and connect your demat account to the algo platform) Tj ET
+0.12 0.16 0.22 rg
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 724.00 Td (metadata.) Tj ET
+0.051 0.580 0.533 rg BT /F2 13.0 Tf 46 698.30 Td (5. Troubleshooting) Tj ET
+0.051 0.580 0.533 RG 0.8 w 46 694.30 m 549 694.30 l S
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 680.30 Td (Problem: Angel One login failed / invalid TOTP) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 666.40 Td (Fix: Check the trading PIN, the base32 TOTP secret \(no spaces\) and that your phone/server clock is) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 652.70 Td (accurate. Re-generate the TOTP secret in SmartAPI if needed.) Tj ET
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 637.00 Td (Problem: Invalid API key / App not found) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 623.10 Td (Fix: Regenerate the App API Key in SmartAPI and make sure Trading API permission is enabled for the) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 609.40 Td (app.) Tj ET
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 593.70 Td (Problem: Session expired) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 579.80 Td (Fix: Turn Live Trading OFF and ON again; the panel performs a fresh TOTP login.) Tj ET
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 564.10 Td (Problem: Order rejected) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 550.20 Td (Fix: Check funds, symbol token, exchange segment, and whether Angel One requires your server's static) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 536.50 Td (IP to be whitelisted for API orders.) Tj ET
+0.051 0.580 0.533 rg BT /F2 13.0 Tf 46 508.80 Td (6. Official documentation & portal) Tj ET
+0.051 0.580 0.533 RG 0.8 w 46 504.80 m 549 504.80 l S
+0.120 0.160 0.220 rg BT /F1 9.7 Tf 46 490.80 Td (API documentation: https://smartapi.angelone.in/) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.7 Tf 46 476.90 Td (Developer / API portal: https://smartapi.angelone.in/) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 463.00 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 463.00 Td (Angel One SmartAPI portal - https://smartapi.angelone.in/) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 449.30 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 449.30 Td (SmartAPI documentation - https://smartapi.angelone.in/docs) Tj ET
+0.350 0.400 0.460 rg BT /F1 9.0 Tf 46 429.60 Td (Security note: never share your API secret / access token. The panel encrypts broker credentials at rest and) Tj ET
+0.350 0.400 0.460 rg BT /F1 9.0 Tf 46 416.40 Td (never returns secret fields to the browser. Regenerate tokens according to your broker's expiry policy \(most) Tj ET
+0.350 0.400 0.460 rg BT /F1 9.0 Tf 46 403.20 Td (Indian brokers expire tokens daily\).) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 46 24 Td (Generated by Aries India Research panel - verify details with your broker's official API portal) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 507 24 Td (Page 2) Tj ET
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000000272 00000 n 
+0000000408 00000 n 
+0000006526 00000 n 
+0000006662 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+9828
+%%EOF

@@ -1,0 +1,146 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 5691 >>
+stream
+0.145 0.388 0.922 rg 0 746.00 595 96 re f
+1 1 1 rg BT /F2 9 Tf 46 810 Td (ARIES INDIA RESEARCH - BROKER DEMAT CONNECTION GUIDE) Tj ET
+1 1 1 rg BT /F2 18 Tf 46 786 Td (Fyers - Demat / API Connection Guide) Tj ET
+0.90 0.95 1 rg BT /F1 9 Tf 46 768 Td (How to create API keys in Fyers and connect your demat account to the algo platform) Tj ET
+0.12 0.16 0.22 rg
+0.145 0.388 0.922 rg BT /F2 13.0 Tf 46 712.00 Td (1. Overview) Tj ET
+0.145 0.388 0.922 RG 0.8 w 46 708.00 m 549 708.00 l S
+0.120 0.160 0.220 rg BT /F1 10.0 Tf 46 694.00 Td (Fyers API v3 uses an App ID \(CLIENTID-APPID format\), Secret Key and an OAuth access token. The panel) Tj ET
+0.120 0.160 0.220 rg BT /F1 10.0 Tf 46 679.80 Td (supports both automatic code-to-token exchange via the personal Redirect URL and manual token paste.) Tj ET
+0.145 0.388 0.922 rg BT /F2 9.5 Tf 46 662.60 Td (Adapter status in this build: LIVE adapter enabled) Tj ET
+0.145 0.388 0.922 rg BT /F2 13.0 Tf 46 636.90 Td (2. Credentials required in the panel) Tj ET
+0.145 0.388 0.922 RG 0.8 w 46 632.90 m 549 632.90 l S
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 618.90 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 618.90 Td (Fyers Client ID \(your Fyers login ID\)) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 605.20 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 605.20 Td (App Client ID / App ID \(format like XC12345-100\)) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 591.50 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 591.50 Td (Secret Key \(app secret\)) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 577.80 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 577.80 Td (Redirect URI \(exact URL added in the Fyers app\)) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 564.10 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 564.10 Td (Access Token \(auto-saved after login or paste manually\)) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 46 547.40 Td (Token / session validity: Fyers API v3 access tokens expire daily in the early morning \(around 6:00 AM) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 46 533.70 Td (IST\). Re-authorise each trading day.) Tj ET
+0.145 0.388 0.922 rg BT /F2 13.0 Tf 46 508.00 Td (3. Step-by-step: create API keys and connect) Tj ET
+0.145 0.388 0.922 RG 0.8 w 46 504.00 m 549 504.00 l S
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 490.00 Td (1. Open the Fyers API dashboard) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 475.80 Td (Go to https://myapi.fyers.in/ and log in. Open My API -> Create App.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 460.10 Td (2. Create an app) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 445.90 Td (Enter an app name, paste your panel's personal Redirect URI \(format https://<your-panel>/<username> or) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 432.20 Td (https://<your-panel>/backend/broker/callback/<username>\), and select the required permissions \(Order) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 418.50 Td (placement, Positions, Holdings\).) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 402.80 Td (3. Copy credentials) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 388.60 Td (Copy the App ID \(e.g. XC12345-100\) and Secret Key. Your Fyers Client ID is the numeric/alpha login ID) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 374.90 Td (used on Fyers.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 359.20 Td (4. Save in the panel) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 345.00 Td (Click Set API Key -> Fyers -> enter Client ID, App Client ID \(App ID\), Secret Key and Redirect URI.) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 331.30 Td (Save.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 315.60 Td (5. Authorise with OAuth) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 301.40 Td (Open) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 287.70 Td (https://api-t1.fyers.in/api/v3/generate-authcode?client_id=<APP_ID>&redirect_uri=<REDIRECT_URI>&respon) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 274.00 Td (se_type=code&state=aries and log in. Fyers returns auth_code to your Redirect URI.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 258.30 Td (6. Automatic or manual token) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 244.10 Td (If the callback hits the panel with your username, the panel exchanges auth_code using appIdHash =) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 230.40 Td (SHA-256\(app_id + ':' + secret\) at POST https://api-t1.fyers.in/api/v3/token and saves access_token.) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 216.70 Td (Otherwise paste the access token into Auth Key.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 201.00 Td (7. Whitelist static IP) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 186.80 Td (Fyers requires API order requests from a whitelisted static IP. Add your server's public IP in the) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 173.10 Td (Fyers API dashboard.) Tj ET
+0.050 0.350 0.330 rg BT /F2 10.0 Tf 46 157.40 Td (8. Turn ON Live Trading) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 143.20 Td (Switch Live Trading ON; the panel verifies with GET /api/v3/positions using Authorization:) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 60 129.50 Td (<app_id>:<access_token>.) Tj ET
+0.145 0.388 0.922 rg BT /F2 13.0 Tf 46 102.80 Td (4. API details used by the panel) Tj ET
+0.145 0.388 0.922 RG 0.8 w 46 98.80 m 549 98.80 l S
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 84.80 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 84.80 Td (Base URL: https://api-t1.fyers.in) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 71.10 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 71.10 Td (Auth URL:) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 46 24 Td (Generated by Aries India Research panel - verify details with your broker's official API portal) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 507 24 Td (Page 1) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 3769 >>
+stream
+0.145 0.388 0.922 rg 0 746.00 595 96 re f
+1 1 1 rg BT /F2 9 Tf 46 810 Td (ARIES INDIA RESEARCH - BROKER DEMAT CONNECTION GUIDE) Tj ET
+1 1 1 rg BT /F2 18 Tf 46 786 Td (Fyers - Demat / API Connection Guide) Tj ET
+0.90 0.95 1 rg BT /F1 9 Tf 46 768 Td (How to create API keys in Fyers and connect your demat account to the algo platform) Tj ET
+0.12 0.16 0.22 rg
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 724.00 Td (https://api-t1.fyers.in/api/v3/generate-authcode?client_id=<APP_ID>&redirect_uri=<URI>&response_type=c) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 710.30 Td (ode&state=aries) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 696.60 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 696.60 Td (Token: POST /api/v3/token {appIdHash: sha256\(app_id:secret\), code, grant_type: authorization_code}) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 682.90 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 682.90 Td (Orders: POST /api/v3/orders/sync) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 669.20 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 669.20 Td (Positions: GET /api/v3/positions) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 655.50 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 655.50 Td (Header: Authorization: <app_id>:<access_token>) Tj ET
+0.145 0.388 0.922 rg BT /F2 13.0 Tf 46 629.80 Td (5. Troubleshooting) Tj ET
+0.145 0.388 0.922 RG 0.8 w 46 625.80 m 549 625.80 l S
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 611.80 Td (Problem: Invalid app id hash / token exchange failed) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 597.90 Td (Fix: App ID must be in CLIENTID-APPID format and the secret must match the app. Recreate the app if the) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 584.20 Td (secret was lost.) Tj ET
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 568.50 Td (Problem: Token expired) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 554.60 Td (Fix: Fyers tokens expire daily. Repeat the auth URL login and paste the new access token in Auth Key.) Tj ET
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 538.90 Td (Problem: Redirect URI mismatch) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 525.00 Td (Fix: The redirect_uri in the auth URL must exactly match the Redirect URI saved in the Fyers app and) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 511.30 Td (the panel.) Tj ET
+0.720 0.150 0.150 rg BT /F2 9.7 Tf 46 495.60 Td (Problem: Static IP restriction) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.5 Tf 58 481.70 Td (Fix: Whitelist the server's static IP in the Fyers API dashboard before placing orders.) Tj ET
+0.145 0.388 0.922 rg BT /F2 13.0 Tf 46 454.00 Td (6. Official documentation & portal) Tj ET
+0.145 0.388 0.922 RG 0.8 w 46 450.00 m 549 450.00 l S
+0.120 0.160 0.220 rg BT /F1 9.7 Tf 46 436.00 Td (API documentation: https://myapi.fyers.in/docsv3) Tj ET
+0.120 0.160 0.220 rg BT /F1 9.7 Tf 46 422.10 Td (Developer / API portal: https://myapi.fyers.in/) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 408.20 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 408.20 Td (Fyers API dashboard - https://myapi.fyers.in/) Tj ET
+0.05 0.58 0.53 rg BT /F2 9.5 Tf 46 394.50 Td (-) Tj ET
+0.12 0.16 0.22 rg BT /F1 9.5 Tf 60 394.50 Td (Fyers API v3 docs - https://myapi.fyers.in/docsv3) Tj ET
+0.350 0.400 0.460 rg BT /F1 9.0 Tf 46 374.80 Td (Security note: never share your API secret / access token. The panel encrypts broker credentials at rest and) Tj ET
+0.350 0.400 0.460 rg BT /F1 9.0 Tf 46 361.60 Td (never returns secret fields to the browser. Regenerate tokens according to your broker's expiry policy \(most) Tj ET
+0.350 0.400 0.460 rg BT /F1 9.0 Tf 46 348.40 Td (Indian brokers expire tokens daily\).) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 46 24 Td (Generated by Aries India Research panel - verify details with your broker's official API portal) Tj ET
+0.65 0.68 0.72 rg BT /F1 8 Tf 507 24 Td (Page 2) Tj ET
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000000272 00000 n 
+0000000408 00000 n 
+0000006151 00000 n 
+0000006287 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+10108
+%%EOF
