@@ -3,16 +3,10 @@ import { Link } from '@tanstack/react-router'
 import type { LucideIcon } from 'lucide-react'
 import {
   ArrowRight,
-  Copy,
-  Crown,
-  FileBarChart,
-  Landmark,
   LockKeyhole,
   Pencil,
-  ScrollText,
   User,
   UserPen,
-  Wallet,
 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { fmtMoney, fmtNum, safeJson, shortDT } from '@/lib/utils'
@@ -33,23 +27,11 @@ type AccountLinkTo =
   | '/user/profile'
   | '/user/edit-profile'
   | '/user/change-password'
-  | '/user/service-report'
-  | '/user/script-logs'
-  | '/user/transaction-requests'
-  | '/user/copy-trading'
-  | '/user/master-account'
-  | '/user/my-funds'
 
 const ACCOUNT_LINKS: { to: AccountLinkTo; label: string; icon: LucideIcon }[] = [
   { to: '/user/profile', label: 'My Profile', icon: User },
   { to: '/user/edit-profile', label: 'Edit Profile', icon: UserPen },
   { to: '/user/change-password', label: 'Change Password', icon: LockKeyhole },
-  { to: '/user/service-report', label: 'Service Report', icon: FileBarChart },
-  { to: '/user/script-logs', label: 'Script Logs', icon: ScrollText },
-  { to: '/user/transaction-requests', label: 'Transaction Requests', icon: Wallet },
-  { to: '/user/copy-trading', label: 'Copy Trading', icon: Copy },
-  { to: '/user/master-account', label: 'Master Account', icon: Crown },
-  { to: '/user/my-funds', label: 'My Funds', icon: Landmark },
 ]
 
 function acctSessionInfo(): SessionInfo {
@@ -164,18 +146,6 @@ export function ProfilePage() {
                 {acctStatusBadge(u.status)}
               </div>
             </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link to="/user/my-funds">
-                <Wallet className="size-3.5" /> My Funds
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/user/service-report">
-                <FileBarChart className="size-3.5" /> Service Report
-              </Link>
-            </Button>
           </div>
         </div>
       </Card>

@@ -16,7 +16,7 @@ import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table'
 import { PillTabs } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { EmptyState } from '@/components/shared/PageHeader'
-import { FormGrid, TagChip } from '@/components/shared/Primitives'
+import { FormGrid, KpiCard, KpiGrid, TagChip } from '@/components/shared/Primitives'
 
 /* ========================================================================
    CHARTING PLATFORM BOT — NSE_Option / BSE_Option setting cards
@@ -82,10 +82,25 @@ interface ChartingDraft {
   saved: boolean
 }
 
+interface ChartingStat {
+  open?: number
+  open_pnl?: number
+  trades_today?: number
+  pnl_today?: number
+  trade_limit?: number
+  running_limit?: number
+  max_profit?: number
+  max_loss?: number
+  status?: string
+  admin_status?: string
+  stopped?: string
+}
+
 interface ChartingState {
   username: string
   order: string[]
   tagOptions: string[]
+  stats: Record<string, ChartingStat>
   drafts: Record<string, ChartingDraft>
   symbolOptions: Record<string, string[]>
 }
@@ -107,6 +122,7 @@ async function fetchChartingData(username: string): Promise<ChartingState | null
     username,
     order,
     tagOptions: Array.isArray(d.Tags) ? d.Tags : [],
+    stats: d.Stats || {},
     drafts: {},
     symbolOptions: {},
   }
@@ -221,6 +237,47 @@ function ChartingInfoTip({ tip }: { tip: string }) {
   )
 }
 
+function ChartingStatsLine({ st }: { st?: ChartingStat }) {
+  if (!st) return null
+  const pnl = Number(st.pnl_today || 0)
+  const open = Number(st.open || 0)
+  const stopped = st.stopped || ''
+  const labels: Record<string, string> = {
+    off: 'Trade Status OFF',
+    admin_off: 'Admin Signal OFF',
+    max_profit: 'Max Profit reached — paused',
+    max_loss: 'Max Loss reached — paused',
+    trade_limit: 'Trade/Day limit reached',
+    running_limit: 'Running Trade limit reached',
+  }
+  return (
+    <>
+      <b>
+        {Number(st.trades_today || 0)}/{Number(st.trade_limit || 0)}
+      </b>{' '}
+      trades today ·{' '}
+      <b>
+        {open}/{Number(st.running_limit || 0)}
+      </b>{' '}
+      open · P&amp;L <b className={pnl >= 0 ? 'text-green' : 'text-red'}>{fmtMoney(pnl)}</b>
+      {open > 0 && (
+        <>
+          {' · '}Open P&amp;L {fmtMoney(Number(st.open_pnl || 0))}
+        </>
+      )}{' '}
+      {stopped ? (
+        <span className="ml-1 inline-block rounded-full bg-amber-100 px-2 py-[1px] text-[10.5px] font-extrabold text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
+          {labels[stopped] || stopped}
+        </span>
+      ) : (
+        <span className="ml-1 inline-block rounded-full bg-emerald-100 px-2 py-[1px] text-[10.5px] font-extrabold text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300">
+          Bot active
+        </span>
+      )}
+    </>
+  )
+}
+
 interface ChartingCardProps {
   c: ChartingState
   dr: ChartingDraft
@@ -267,6 +324,7 @@ function ChartingCard({
   const remTags = allTags.filter((t) => !dr.tags.includes(t))
   const symOpts = c.symbolOptions[seg] || []
   const remSyms = symOpts.filter((s) => !dr.symbols.includes(s))
+  const st = (c.stats || {})[seg]
   const tagPlaceholder = allTags.length ? (remTags.length ? 'Select...' : 'All selected') : 'No Strategy Tags allotted — ask Admin'
   const symPlaceholder = remSyms.length ? 'Select Symbol' : 'No symbols'
 
@@ -296,7 +354,7 @@ function ChartingCard({
         </div>
 
         <div className="grid grid-cols-2 gap-x-3.5 gap-y-3">
-          <ChField label="Lot" tip="Number of lots per trade">
+          <ChField label="Lot" tip="Number of lots per trade — synced with Admin (admin can set your lot from Clients / Panel Track)">
             <Input type="number" min={1} step={1} value={dr.lots} onChange={(e) => onDraft(seg, 'lots', e.target.value)} className={chInputCls} />
           </ChField>
           <ChField label="Trade/Day" tip="Maximum number of trades allowed per day for this segment">
@@ -487,6 +545,9 @@ function ChartingCard({
           Save Changes
         </Button>
 
+        <div className="mt-2.5 rounded-[9px] border border-dashed border-line bg-soft px-2.5 py-2 text-[11.8px] leading-[1.7] text-ink2">
+          <ChartingStatsLine st={st} />
+        </div>
       </div>
     </div>
   )
@@ -981,6 +1042,7 @@ export function UserDashboardPage() {
 
   const u = data.user || {}
   const plan = data.plan || null
+  const stats = data.stats || {}
   const scriptsAll: any[] = Array.isArray(data.scripts) ? data.scripts : []
   const familyScripts = scriptsAll.filter((s) => s.family === tab)
   const isCharting = tab === 'ChartingPlatform'
@@ -990,6 +1052,9 @@ export function UserDashboardPage() {
     u.account_type === 'live' ? 'Live Account' : u.account_type === 'demo' ? 'Free Demo Account' : 'Three Days Live Account'
   const active = data.status === 'active'
   const allowedAddFamilies = planCategories.filter((c) => !!USER_SCRIPT_FAMILIES[c])
+  const totalPnl = Number(stats.pnl || 0)
+  const clientLot = Math.max(1, Math.round(Number(data.lot || 1)))
+
   const tabItems = families.map((f) => ({
     key: f,
     label: f,
@@ -1019,8 +1084,18 @@ export function UserDashboardPage() {
           <span className="inline-flex items-center rounded-full border border-[rgba(148,163,184,.35)] bg-[rgba(15,23,42,.55)] px-[11px] py-[5px] text-[11.5px] font-bold text-slate-200">
             Service end: {shortDate(u.service_end)}
           </span>
+          <span className="inline-flex items-center rounded-full border border-[rgba(148,163,184,.35)] bg-[rgba(15,23,42,.55)] px-[11px] py-[5px] text-[11.5px] font-bold text-slate-200">
+            Lot: {clientLot}
+          </span>
         </div>
       </div>
+
+      <KpiGrid>
+        <KpiCard label="Allotted Strategies" value={stats.total_scripts ?? 0} sub={`Across ${families.length} families`} tone="blue" />
+        <KpiCard label="Active Strategies" value={stats.active_scripts ?? 0} sub="Trading enabled" tone="green" />
+        <KpiCard label="My Trades" value={stats.trades ?? 0} sub="All time" tone="teal" />
+        <KpiCard label="Total P&L" value={fmtMoney(totalPnl)} sub="Net realised" tone={totalPnl >= 0 ? 'green' : 'red'} />
+      </KpiGrid>
 
       <Card className="mb-4 px-[18px] py-4">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2.5">

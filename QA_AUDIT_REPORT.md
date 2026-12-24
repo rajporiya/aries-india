@@ -24,7 +24,7 @@
 | 13 | **LOW** | Registration allows HTML metacharacters in usernames (`qa_bad"<x>` accepted) — no XSS found in tested pages, but input policy is unsafe | `POST /backend/register` |
 | 14 | **LOW** | 6 SPA pages are defined twice in `app.js` (dead code; last definition silently wins) | `public/app.js` |
 | 15 | **LOW** | SubAdmin can read live-trading/broker status of non-scoped clients | `GET /backend/TradingStatus/{username}` |
-| 16 | **LOW** | Ticket reply returns success for non-existent ticket IDs (silent no-op); subadmin scope | `PUT /backend/tickets/reply` |
+| 16 | **LOW** | Ticket reply returns success for non-e xistent ticket IDs (silent no-op); subadmin scope | `PUT /backend/tickets/reply` |
 | 17 | **LOW** | `_client_ip()` ignores `X-Forwarded-For` → behind a reverse proxy all users share one rate-limit bucket (global lockouts) | `server.py` `_client_ip` |
 | 18 | **LOW** | Demo clock hardcoded `TODAY = 2026-12-17` on server and `TODAY_STR` in `app.js` (status/validity use fixed date, not today) | `server.py`, `public/app.js` |
 | 19 | **LOW** | Rate limiter is in-memory only (resets on restart; not shared across workers) | `_RATE_BUCKETS` |

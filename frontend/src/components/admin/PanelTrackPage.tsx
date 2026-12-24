@@ -147,8 +147,8 @@ function PanelFormFields({ form, onChange }: { form: PanelForm; onChange: (f: Pa
       <Field label="Cash Fund (₹)">
         <Input type="number" step={1000} value={form.cash_fund} onChange={(e) => set('cash_fund', e.target.value)} />
       </Field>
-      <Field label="Lot">
-        <Input type="number" min={1} value={form.lot} onChange={(e) => set('lot', e.target.value)} />
+      <Field label="Lot (lots per trade)" hint="Per-client lot — applied to every trade for this client in both admin and user panels.">
+        <Input type="number" min={1} max={100} value={form.lot} onChange={(e) => set('lot', e.target.value)} />
       </Field>
       <Field label="Trade Count (per day cap)">
         <Input type="number" min={0} value={form.trade_count} onChange={(e) => set('trade_count', e.target.value)} />
@@ -716,7 +716,8 @@ export function PanelTrackPage() {
       >
         <PanelFormFields form={editForm} onChange={setEditForm} />
         <div className="mt-3 text-[11.5px] leading-relaxed text-muted">
-          RunningTrade Limit caps simultaneous open positions for this client during engine cycles; Trade Count caps new entries per day.
+          Lot is the client&apos;s lots per trade (different clients can have different lots) and syncs with the user&apos;s ChartingPlatform
+          settings. RunningTrade Limit caps simultaneous open positions for this client during engine cycles; Trade Count caps new entries per day.
           Changes are pushed live to connected panels.
         </div>
       </Modal>

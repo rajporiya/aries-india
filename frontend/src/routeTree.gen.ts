@@ -29,6 +29,8 @@ import { Route as AppAdminBrandingRouteImport } from './routes/_app/admin/brandi
 import { Route as AppAdminBrokerInfoRouteImport } from './routes/_app/admin/broker-info'
 import { Route as AppAdminClientipRouteImport } from './routes/_app/admin/clientip'
 import { Route as AppAdminClientserviceRouteImport } from './routes/_app/admin/clientservice'
+import { Route as AppAdminCommodityRouteImport } from './routes/_app/admin/commodity'
+import { Route as AppAdminCommodityHistoryRouteImport } from './routes/_app/admin/commodity-history'
 import { Route as AppAdminDashboardRouteImport } from './routes/_app/admin/dashboard'
 import { Route as AppAdminEngineRouteImport } from './routes/_app/admin/engine'
 import { Route as AppAdminMarketRouteImport } from './routes/_app/admin/market'
@@ -39,6 +41,7 @@ import { Route as AppAdminReleaseUpdatesRouteImport } from './routes/_app/admin/
 import { Route as AppAdminReportsRouteImport } from './routes/_app/admin/reports'
 import { Route as AppAdminSignalsRouteImport } from './routes/_app/admin/signals'
 import { Route as AppAdminStrategyTodayRouteImport } from './routes/_app/admin/strategy-today'
+import { Route as AppAdminStrategyWinRateRouteImport } from './routes/_app/admin/strategy-win-rate'
 import { Route as AppAdminStrategygroupRouteImport } from './routes/_app/admin/strategygroup'
 import { Route as AppAdminSystemRouteImport } from './routes/_app/admin/system'
 import { Route as AppAdminTicketsRouteImport } from './routes/_app/admin/tickets'
@@ -47,6 +50,8 @@ import { Route as AppAdminTradehistoryRouteImport } from './routes/_app/admin/tr
 import { Route as AppSubadminAllPlanRouteImport } from './routes/_app/subadmin/AllPlan'
 import { Route as AppSubadminAllclientRouteImport } from './routes/_app/subadmin/allclient'
 import { Route as AppSubadminClientipRouteImport } from './routes/_app/subadmin/clientip'
+import { Route as AppSubadminCommodityRouteImport } from './routes/_app/subadmin/commodity'
+import { Route as AppSubadminCommodityHistoryRouteImport } from './routes/_app/subadmin/commodity-history'
 import { Route as AppSubadminDashboardRouteImport } from './routes/_app/subadmin/dashboard'
 import { Route as AppSubadminGroupsRouteImport } from './routes/_app/subadmin/groups'
 import { Route as AppSubadminMarketRouteImport } from './routes/_app/subadmin/market'
@@ -70,6 +75,8 @@ import { Route as AppUserStrategyTagRouteImport } from './routes/_app/user/Strat
 import { Route as AppUserAdminTradesRouteImport } from './routes/_app/user/admin-trades'
 import { Route as AppUserBacktestRouteImport } from './routes/_app/user/backtest'
 import { Route as AppUserChangePasswordRouteImport } from './routes/_app/user/change-password'
+import { Route as AppUserCommodityRouteImport } from './routes/_app/user/commodity'
+import { Route as AppUserCommodityHistoryRouteImport } from './routes/_app/user/commodity-history'
 import { Route as AppUserCopyTradingRouteImport } from './routes/_app/user/copy-trading'
 import { Route as AppUserDashboardRouteImport } from './routes/_app/user/dashboard'
 import { Route as AppUserDiscriptionRouteImport } from './routes/_app/user/discription'
@@ -193,6 +200,17 @@ const AppAdminClientserviceRoute = AppAdminClientserviceRouteImport.update({
   path: '/admin/clientservice',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAdminCommodityRoute = AppAdminCommodityRouteImport.update({
+  id: '/admin/commodity',
+  path: '/admin/commodity',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminCommodityHistoryRoute =
+  AppAdminCommodityHistoryRouteImport.update({
+    id: '/admin/commodity-history',
+    path: '/admin/commodity-history',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppAdminDashboardRoute = AppAdminDashboardRouteImport.update({
   id: '/admin/dashboard',
   path: '/admin/dashboard',
@@ -243,6 +261,11 @@ const AppAdminStrategyTodayRoute = AppAdminStrategyTodayRouteImport.update({
   path: '/admin/strategy-today',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAdminStrategyWinRateRoute = AppAdminStrategyWinRateRouteImport.update({
+  id: '/admin/strategy-win-rate',
+  path: '/admin/strategy-win-rate',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAdminStrategygroupRoute = AppAdminStrategygroupRouteImport.update({
   id: '/admin/strategygroup',
   path: '/admin/strategygroup',
@@ -283,6 +306,17 @@ const AppSubadminClientipRoute = AppSubadminClientipRouteImport.update({
   path: '/subadmin/clientip',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSubadminCommodityRoute = AppSubadminCommodityRouteImport.update({
+  id: '/subadmin/commodity',
+  path: '/subadmin/commodity',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSubadminCommodityHistoryRoute =
+  AppSubadminCommodityHistoryRouteImport.update({
+    id: '/subadmin/commodity-history',
+    path: '/subadmin/commodity-history',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppSubadminDashboardRoute = AppSubadminDashboardRouteImport.update({
   id: '/subadmin/dashboard',
   path: '/subadmin/dashboard',
@@ -401,6 +435,16 @@ const AppUserBacktestRoute = AppUserBacktestRouteImport.update({
 const AppUserChangePasswordRoute = AppUserChangePasswordRouteImport.update({
   id: '/user/change-password',
   path: '/user/change-password',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUserCommodityRoute = AppUserCommodityRouteImport.update({
+  id: '/user/commodity',
+  path: '/user/commodity',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUserCommodityHistoryRoute = AppUserCommodityHistoryRouteImport.update({
+  id: '/user/commodity-history',
+  path: '/user/commodity-history',
   getParentRoute: () => AppRoute,
 } as any)
 const AppUserCopyTradingRoute = AppUserCopyTradingRouteImport.update({
@@ -535,6 +579,8 @@ export interface FileRoutesByFullPath {
   '/admin/broker-info': typeof AppAdminBrokerInfoRoute
   '/admin/clientip': typeof AppAdminClientipRoute
   '/admin/clientservice': typeof AppAdminClientserviceRoute
+  '/admin/commodity': typeof AppAdminCommodityRoute
+  '/admin/commodity-history': typeof AppAdminCommodityHistoryRoute
   '/admin/dashboard': typeof AppAdminDashboardRoute
   '/admin/engine': typeof AppAdminEngineRoute
   '/admin/market': typeof AppAdminMarketRoute
@@ -545,6 +591,7 @@ export interface FileRoutesByFullPath {
   '/admin/reports': typeof AppAdminReportsRoute
   '/admin/signals': typeof AppAdminSignalsRoute
   '/admin/strategy-today': typeof AppAdminStrategyTodayRoute
+  '/admin/strategy-win-rate': typeof AppAdminStrategyWinRateRoute
   '/admin/strategygroup': typeof AppAdminStrategygroupRoute
   '/admin/system': typeof AppAdminSystemRoute
   '/admin/tickets': typeof AppAdminTicketsRoute
@@ -553,6 +600,8 @@ export interface FileRoutesByFullPath {
   '/subadmin/AllPlan': typeof AppSubadminAllPlanRoute
   '/subadmin/allclient': typeof AppSubadminAllclientRoute
   '/subadmin/clientip': typeof AppSubadminClientipRoute
+  '/subadmin/commodity': typeof AppSubadminCommodityRoute
+  '/subadmin/commodity-history': typeof AppSubadminCommodityHistoryRoute
   '/subadmin/dashboard': typeof AppSubadminDashboardRoute
   '/subadmin/groups': typeof AppSubadminGroupsRoute
   '/subadmin/market': typeof AppSubadminMarketRoute
@@ -576,6 +625,8 @@ export interface FileRoutesByFullPath {
   '/user/admin-trades': typeof AppUserAdminTradesRoute
   '/user/backtest': typeof AppUserBacktestRoute
   '/user/change-password': typeof AppUserChangePasswordRoute
+  '/user/commodity': typeof AppUserCommodityRoute
+  '/user/commodity-history': typeof AppUserCommodityHistoryRoute
   '/user/copy-trading': typeof AppUserCopyTradingRoute
   '/user/dashboard': typeof AppUserDashboardRoute
   '/user/discription': typeof AppUserDiscriptionRoute
@@ -619,6 +670,8 @@ export interface FileRoutesByTo {
   '/admin/broker-info': typeof AppAdminBrokerInfoRoute
   '/admin/clientip': typeof AppAdminClientipRoute
   '/admin/clientservice': typeof AppAdminClientserviceRoute
+  '/admin/commodity': typeof AppAdminCommodityRoute
+  '/admin/commodity-history': typeof AppAdminCommodityHistoryRoute
   '/admin/dashboard': typeof AppAdminDashboardRoute
   '/admin/engine': typeof AppAdminEngineRoute
   '/admin/market': typeof AppAdminMarketRoute
@@ -629,6 +682,7 @@ export interface FileRoutesByTo {
   '/admin/reports': typeof AppAdminReportsRoute
   '/admin/signals': typeof AppAdminSignalsRoute
   '/admin/strategy-today': typeof AppAdminStrategyTodayRoute
+  '/admin/strategy-win-rate': typeof AppAdminStrategyWinRateRoute
   '/admin/strategygroup': typeof AppAdminStrategygroupRoute
   '/admin/system': typeof AppAdminSystemRoute
   '/admin/tickets': typeof AppAdminTicketsRoute
@@ -637,6 +691,8 @@ export interface FileRoutesByTo {
   '/subadmin/AllPlan': typeof AppSubadminAllPlanRoute
   '/subadmin/allclient': typeof AppSubadminAllclientRoute
   '/subadmin/clientip': typeof AppSubadminClientipRoute
+  '/subadmin/commodity': typeof AppSubadminCommodityRoute
+  '/subadmin/commodity-history': typeof AppSubadminCommodityHistoryRoute
   '/subadmin/dashboard': typeof AppSubadminDashboardRoute
   '/subadmin/groups': typeof AppSubadminGroupsRoute
   '/subadmin/market': typeof AppSubadminMarketRoute
@@ -660,6 +716,8 @@ export interface FileRoutesByTo {
   '/user/admin-trades': typeof AppUserAdminTradesRoute
   '/user/backtest': typeof AppUserBacktestRoute
   '/user/change-password': typeof AppUserChangePasswordRoute
+  '/user/commodity': typeof AppUserCommodityRoute
+  '/user/commodity-history': typeof AppUserCommodityHistoryRoute
   '/user/copy-trading': typeof AppUserCopyTradingRoute
   '/user/dashboard': typeof AppUserDashboardRoute
   '/user/discription': typeof AppUserDiscriptionRoute
@@ -705,6 +763,8 @@ export interface FileRoutesById {
   '/_app/admin/broker-info': typeof AppAdminBrokerInfoRoute
   '/_app/admin/clientip': typeof AppAdminClientipRoute
   '/_app/admin/clientservice': typeof AppAdminClientserviceRoute
+  '/_app/admin/commodity': typeof AppAdminCommodityRoute
+  '/_app/admin/commodity-history': typeof AppAdminCommodityHistoryRoute
   '/_app/admin/dashboard': typeof AppAdminDashboardRoute
   '/_app/admin/engine': typeof AppAdminEngineRoute
   '/_app/admin/market': typeof AppAdminMarketRoute
@@ -715,6 +775,7 @@ export interface FileRoutesById {
   '/_app/admin/reports': typeof AppAdminReportsRoute
   '/_app/admin/signals': typeof AppAdminSignalsRoute
   '/_app/admin/strategy-today': typeof AppAdminStrategyTodayRoute
+  '/_app/admin/strategy-win-rate': typeof AppAdminStrategyWinRateRoute
   '/_app/admin/strategygroup': typeof AppAdminStrategygroupRoute
   '/_app/admin/system': typeof AppAdminSystemRoute
   '/_app/admin/tickets': typeof AppAdminTicketsRoute
@@ -723,6 +784,8 @@ export interface FileRoutesById {
   '/_app/subadmin/AllPlan': typeof AppSubadminAllPlanRoute
   '/_app/subadmin/allclient': typeof AppSubadminAllclientRoute
   '/_app/subadmin/clientip': typeof AppSubadminClientipRoute
+  '/_app/subadmin/commodity': typeof AppSubadminCommodityRoute
+  '/_app/subadmin/commodity-history': typeof AppSubadminCommodityHistoryRoute
   '/_app/subadmin/dashboard': typeof AppSubadminDashboardRoute
   '/_app/subadmin/groups': typeof AppSubadminGroupsRoute
   '/_app/subadmin/market': typeof AppSubadminMarketRoute
@@ -746,6 +809,8 @@ export interface FileRoutesById {
   '/_app/user/admin-trades': typeof AppUserAdminTradesRoute
   '/_app/user/backtest': typeof AppUserBacktestRoute
   '/_app/user/change-password': typeof AppUserChangePasswordRoute
+  '/_app/user/commodity': typeof AppUserCommodityRoute
+  '/_app/user/commodity-history': typeof AppUserCommodityHistoryRoute
   '/_app/user/copy-trading': typeof AppUserCopyTradingRoute
   '/_app/user/dashboard': typeof AppUserDashboardRoute
   '/_app/user/discription': typeof AppUserDiscriptionRoute
@@ -791,6 +856,8 @@ export interface FileRouteTypes {
     | '/admin/broker-info'
     | '/admin/clientip'
     | '/admin/clientservice'
+    | '/admin/commodity'
+    | '/admin/commodity-history'
     | '/admin/dashboard'
     | '/admin/engine'
     | '/admin/market'
@@ -801,6 +868,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/signals'
     | '/admin/strategy-today'
+    | '/admin/strategy-win-rate'
     | '/admin/strategygroup'
     | '/admin/system'
     | '/admin/tickets'
@@ -809,6 +877,8 @@ export interface FileRouteTypes {
     | '/subadmin/AllPlan'
     | '/subadmin/allclient'
     | '/subadmin/clientip'
+    | '/subadmin/commodity'
+    | '/subadmin/commodity-history'
     | '/subadmin/dashboard'
     | '/subadmin/groups'
     | '/subadmin/market'
@@ -832,6 +902,8 @@ export interface FileRouteTypes {
     | '/user/admin-trades'
     | '/user/backtest'
     | '/user/change-password'
+    | '/user/commodity'
+    | '/user/commodity-history'
     | '/user/copy-trading'
     | '/user/dashboard'
     | '/user/discription'
@@ -875,6 +947,8 @@ export interface FileRouteTypes {
     | '/admin/broker-info'
     | '/admin/clientip'
     | '/admin/clientservice'
+    | '/admin/commodity'
+    | '/admin/commodity-history'
     | '/admin/dashboard'
     | '/admin/engine'
     | '/admin/market'
@@ -885,6 +959,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/signals'
     | '/admin/strategy-today'
+    | '/admin/strategy-win-rate'
     | '/admin/strategygroup'
     | '/admin/system'
     | '/admin/tickets'
@@ -893,6 +968,8 @@ export interface FileRouteTypes {
     | '/subadmin/AllPlan'
     | '/subadmin/allclient'
     | '/subadmin/clientip'
+    | '/subadmin/commodity'
+    | '/subadmin/commodity-history'
     | '/subadmin/dashboard'
     | '/subadmin/groups'
     | '/subadmin/market'
@@ -916,6 +993,8 @@ export interface FileRouteTypes {
     | '/user/admin-trades'
     | '/user/backtest'
     | '/user/change-password'
+    | '/user/commodity'
+    | '/user/commodity-history'
     | '/user/copy-trading'
     | '/user/dashboard'
     | '/user/discription'
@@ -960,6 +1039,8 @@ export interface FileRouteTypes {
     | '/_app/admin/broker-info'
     | '/_app/admin/clientip'
     | '/_app/admin/clientservice'
+    | '/_app/admin/commodity'
+    | '/_app/admin/commodity-history'
     | '/_app/admin/dashboard'
     | '/_app/admin/engine'
     | '/_app/admin/market'
@@ -970,6 +1051,7 @@ export interface FileRouteTypes {
     | '/_app/admin/reports'
     | '/_app/admin/signals'
     | '/_app/admin/strategy-today'
+    | '/_app/admin/strategy-win-rate'
     | '/_app/admin/strategygroup'
     | '/_app/admin/system'
     | '/_app/admin/tickets'
@@ -978,6 +1060,8 @@ export interface FileRouteTypes {
     | '/_app/subadmin/AllPlan'
     | '/_app/subadmin/allclient'
     | '/_app/subadmin/clientip'
+    | '/_app/subadmin/commodity'
+    | '/_app/subadmin/commodity-history'
     | '/_app/subadmin/dashboard'
     | '/_app/subadmin/groups'
     | '/_app/subadmin/market'
@@ -1001,6 +1085,8 @@ export interface FileRouteTypes {
     | '/_app/user/admin-trades'
     | '/_app/user/backtest'
     | '/_app/user/change-password'
+    | '/_app/user/commodity'
+    | '/_app/user/commodity-history'
     | '/_app/user/copy-trading'
     | '/_app/user/dashboard'
     | '/_app/user/discription'
@@ -1175,6 +1261,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminClientserviceRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/admin/commodity': {
+      id: '/_app/admin/commodity'
+      path: '/admin/commodity'
+      fullPath: '/admin/commodity'
+      preLoaderRoute: typeof AppAdminCommodityRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/commodity-history': {
+      id: '/_app/admin/commodity-history'
+      path: '/admin/commodity-history'
+      fullPath: '/admin/commodity-history'
+      preLoaderRoute: typeof AppAdminCommodityHistoryRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/admin/dashboard': {
       id: '/_app/admin/dashboard'
       path: '/admin/dashboard'
@@ -1245,6 +1345,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminStrategyTodayRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/admin/strategy-win-rate': {
+      id: '/_app/admin/strategy-win-rate'
+      path: '/admin/strategy-win-rate'
+      fullPath: '/admin/strategy-win-rate'
+      preLoaderRoute: typeof AppAdminStrategyWinRateRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/admin/strategygroup': {
       id: '/_app/admin/strategygroup'
       path: '/admin/strategygroup'
@@ -1299,6 +1406,20 @@ declare module '@tanstack/react-router' {
       path: '/subadmin/clientip'
       fullPath: '/subadmin/clientip'
       preLoaderRoute: typeof AppSubadminClientipRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/subadmin/commodity': {
+      id: '/_app/subadmin/commodity'
+      path: '/subadmin/commodity'
+      fullPath: '/subadmin/commodity'
+      preLoaderRoute: typeof AppSubadminCommodityRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/subadmin/commodity-history': {
+      id: '/_app/subadmin/commodity-history'
+      path: '/subadmin/commodity-history'
+      fullPath: '/subadmin/commodity-history'
+      preLoaderRoute: typeof AppSubadminCommodityHistoryRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/subadmin/dashboard': {
@@ -1460,6 +1581,20 @@ declare module '@tanstack/react-router' {
       path: '/user/change-password'
       fullPath: '/user/change-password'
       preLoaderRoute: typeof AppUserChangePasswordRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/user/commodity': {
+      id: '/_app/user/commodity'
+      path: '/user/commodity'
+      fullPath: '/user/commodity'
+      preLoaderRoute: typeof AppUserCommodityRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/user/commodity-history': {
+      id: '/_app/user/commodity-history'
+      path: '/user/commodity-history'
+      fullPath: '/user/commodity-history'
+      preLoaderRoute: typeof AppUserCommodityHistoryRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/user/copy-trading': {
@@ -1635,6 +1770,8 @@ interface AppRouteChildren {
   AppAdminBrokerInfoRoute: typeof AppAdminBrokerInfoRoute
   AppAdminClientipRoute: typeof AppAdminClientipRoute
   AppAdminClientserviceRoute: typeof AppAdminClientserviceRoute
+  AppAdminCommodityRoute: typeof AppAdminCommodityRoute
+  AppAdminCommodityHistoryRoute: typeof AppAdminCommodityHistoryRoute
   AppAdminDashboardRoute: typeof AppAdminDashboardRoute
   AppAdminEngineRoute: typeof AppAdminEngineRoute
   AppAdminMarketRoute: typeof AppAdminMarketRoute
@@ -1645,6 +1782,7 @@ interface AppRouteChildren {
   AppAdminReportsRoute: typeof AppAdminReportsRoute
   AppAdminSignalsRoute: typeof AppAdminSignalsRoute
   AppAdminStrategyTodayRoute: typeof AppAdminStrategyTodayRoute
+  AppAdminStrategyWinRateRoute: typeof AppAdminStrategyWinRateRoute
   AppAdminStrategygroupRoute: typeof AppAdminStrategygroupRoute
   AppAdminSystemRoute: typeof AppAdminSystemRoute
   AppAdminTicketsRoute: typeof AppAdminTicketsRoute
@@ -1653,6 +1791,8 @@ interface AppRouteChildren {
   AppSubadminAllPlanRoute: typeof AppSubadminAllPlanRoute
   AppSubadminAllclientRoute: typeof AppSubadminAllclientRoute
   AppSubadminClientipRoute: typeof AppSubadminClientipRoute
+  AppSubadminCommodityRoute: typeof AppSubadminCommodityRoute
+  AppSubadminCommodityHistoryRoute: typeof AppSubadminCommodityHistoryRoute
   AppSubadminDashboardRoute: typeof AppSubadminDashboardRoute
   AppSubadminGroupsRoute: typeof AppSubadminGroupsRoute
   AppSubadminMarketRoute: typeof AppSubadminMarketRoute
@@ -1676,6 +1816,8 @@ interface AppRouteChildren {
   AppUserAdminTradesRoute: typeof AppUserAdminTradesRoute
   AppUserBacktestRoute: typeof AppUserBacktestRoute
   AppUserChangePasswordRoute: typeof AppUserChangePasswordRoute
+  AppUserCommodityRoute: typeof AppUserCommodityRoute
+  AppUserCommodityHistoryRoute: typeof AppUserCommodityHistoryRoute
   AppUserCopyTradingRoute: typeof AppUserCopyTradingRoute
   AppUserDashboardRoute: typeof AppUserDashboardRoute
   AppUserDiscriptionRoute: typeof AppUserDiscriptionRoute
@@ -1716,6 +1858,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppAdminBrokerInfoRoute: AppAdminBrokerInfoRoute,
   AppAdminClientipRoute: AppAdminClientipRoute,
   AppAdminClientserviceRoute: AppAdminClientserviceRoute,
+  AppAdminCommodityRoute: AppAdminCommodityRoute,
+  AppAdminCommodityHistoryRoute: AppAdminCommodityHistoryRoute,
   AppAdminDashboardRoute: AppAdminDashboardRoute,
   AppAdminEngineRoute: AppAdminEngineRoute,
   AppAdminMarketRoute: AppAdminMarketRoute,
@@ -1726,6 +1870,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAdminReportsRoute: AppAdminReportsRoute,
   AppAdminSignalsRoute: AppAdminSignalsRoute,
   AppAdminStrategyTodayRoute: AppAdminStrategyTodayRoute,
+  AppAdminStrategyWinRateRoute: AppAdminStrategyWinRateRoute,
   AppAdminStrategygroupRoute: AppAdminStrategygroupRoute,
   AppAdminSystemRoute: AppAdminSystemRoute,
   AppAdminTicketsRoute: AppAdminTicketsRoute,
@@ -1734,6 +1879,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppSubadminAllPlanRoute: AppSubadminAllPlanRoute,
   AppSubadminAllclientRoute: AppSubadminAllclientRoute,
   AppSubadminClientipRoute: AppSubadminClientipRoute,
+  AppSubadminCommodityRoute: AppSubadminCommodityRoute,
+  AppSubadminCommodityHistoryRoute: AppSubadminCommodityHistoryRoute,
   AppSubadminDashboardRoute: AppSubadminDashboardRoute,
   AppSubadminGroupsRoute: AppSubadminGroupsRoute,
   AppSubadminMarketRoute: AppSubadminMarketRoute,
@@ -1757,6 +1904,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppUserAdminTradesRoute: AppUserAdminTradesRoute,
   AppUserBacktestRoute: AppUserBacktestRoute,
   AppUserChangePasswordRoute: AppUserChangePasswordRoute,
+  AppUserCommodityRoute: AppUserCommodityRoute,
+  AppUserCommodityHistoryRoute: AppUserCommodityHistoryRoute,
   AppUserCopyTradingRoute: AppUserCopyTradingRoute,
   AppUserDashboardRoute: AppUserDashboardRoute,
   AppUserDiscriptionRoute: AppUserDiscriptionRoute,

@@ -825,7 +825,7 @@ export function AdminTradesPage() {
                 </Field>
               )}
 
-              <Field label="Lots per client" required>
+              <Field label="Lots (base — multiplied by each client's Lot)" required>
                 <Input
                   type="number"
                   min={1}
@@ -874,8 +874,9 @@ export function AdminTradesPage() {
               <Field label="Quantity per client" className="md:col-span-2">
                 <div className="py-2 text-[11.5px] text-ink2">
                   <b>
-                    {fmtNum(lotsNum, 0)} lot × {fmtNum(lot, 0)} = {fmtNum(qtyPerClient, 0)} qty per client
-                  </b>
+                    {fmtNum(lotsNum, 0)} lot × {fmtNum(lot, 0)} = {fmtNum(qtyPerClient, 0)} qty
+                  </b>{' '}
+                  × each client&apos;s own Lot (set in Clients / Panel Track)
                 </div>
               </Field>
 
@@ -940,6 +941,7 @@ export function AdminTradesPage() {
                         <Checkbox checked={checked} onCheckedChange={(v) => toggleUser(cl.username, v === true)} />
                         <span className="min-w-[150px] flex-1 text-[12px]">
                           <b className="text-ink">{cl.name || cl.username}</b> <span className="text-muted">@{cl.username}</span>
+                          <span className="text-muted"> · Lot {cl.lot ?? 1}</span>
                         </span>
                         <Badge variant={cl.trading_on ? 'green' : 'gray'}>{cl.trading_on ? 'Trading ON' : 'Trading OFF'}</Badge>
                         {cl.hint ? (
@@ -1031,8 +1033,8 @@ export function AdminTradesPage() {
                   <StatusBadge status={t.status} />
                 </div>
                 <div className="mt-1 text-[11.5px] text-muted">
-                  {t.contract || ''} · {fmtNum(t.lots, 0)} lot × {fmtNum(t.lot_size, 0)} = {fmtNum(t.qty, 0)} qty per client · sent{' '}
-                  {shortDT(t.created_at)} by {t.created_by || 'admin'}
+                  {t.contract || ''} · {fmtNum(t.lots, 0)} lot × {fmtNum(t.lot_size, 0)} = {fmtNum(t.qty, 0)} base qty · each client&apos;s own
+                  Lot applies · sent {shortDT(t.created_at)} by {t.created_by || 'admin'}
                 </div>
               </div>
               <div className="text-right">

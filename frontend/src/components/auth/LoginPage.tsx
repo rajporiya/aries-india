@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { CalendarClock, CandlestickChart, KeyRound, Layers, Lightbulb, ShieldCheck, Users } from 'lucide-react'
 import { api } from '@/lib/api'
-import { getClientIp } from '@/lib/clientIp'
 import { roleHome } from '@/lib/constants'
 import { useAuthStore } from '@/stores/auth'
 import { useBrokerStore } from '@/stores/broker'
@@ -47,8 +46,6 @@ export function LoginPage() {
 
   useEffect(() => {
     void useBrandingStore.getState().fetchBranding()
-    // Warm the public-IP lookup so the Sign In request can send it as `ip`.
-    void getClientIp().catch(() => '')
     try {
       const n = sessionStorage.getItem('ap_login_notice')
       if (n) {
@@ -99,8 +96,7 @@ export function LoginPage() {
     setError('')
     setNotice('')
     setBusy(true)
-    const ip = await getClientIp().catch(() => '')
-    const d = await api('/login', 'POST', { Username: username.trim(), ip, password })
+    const d = await api('/login', 'POST', { Username: username.trim(), password })
     setBusy(false)
     if (d && (d.Status || d.status)) {
       finishLogin(d)
@@ -113,7 +109,6 @@ export function LoginPage() {
     e.preventDefault()
     setSuError('')
     setSuBusy(true)
-    const ip = await getClientIp().catch(() => '')
     const d = await api('/register', 'POST', {
       name: suName.trim(),
       username: suUser.trim(),
@@ -121,7 +116,6 @@ export function LoginPage() {
       email: suEmail.trim(),
       phone: suPhone.trim(),
       plan_id: Number(suPlan || 0),
-      ip,
     })
     setSuBusy(false)
     if (d?.Status) {

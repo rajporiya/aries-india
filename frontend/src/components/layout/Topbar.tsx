@@ -341,6 +341,8 @@ export function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
   const liveOn = !!info.connected
   const liveLabel = liveOn ? `${info.broker_label || 'Broker'} • Live ON` : 'Live Trading Off'
   const showKey = canManageBrokerKeys()
+  // Live Trading toggle is only useful on the User panel; hide it on Admin / SubAdmin panels.
+  const showLiveToggle = role !== 'admin' && role !== 'subadmin'
 
   return (
     <header className="sticky top-0 z-30 flex flex-nowrap items-center gap-2.5 border-b border-line bg-card px-3.5 py-2 lg:gap-3.5 lg:px-[22px] lg:py-[9px]">
@@ -356,21 +358,23 @@ export function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
       <Ticker />
 
       <div className="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          onClick={() => void toggleLiveTrading()}
-          title="Live Trading (daily) — connect / disconnect your demat broker account. You must turn it ON every day; it turns OFF automatically after 3:30 PM IST day close."
-          className={`inline-flex cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[10px] py-1 pl-[5px] text-[11px] font-extrabold transition-colors max-lg:p-[5px] ${
-            liveOn
-              ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-400/10 dark:text-emerald-200'
-              : 'border-line bg-soft text-ink2 hover:border-teal/40'
-          }`}
-        >
-          <span className={`relative inline-block h-[15px] w-[26px] shrink-0 rounded-full transition-colors ${liveOn ? 'bg-emerald-500' : 'bg-field'}`}>
-            <span className={`absolute top-[2px] size-[11px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,.25)] transition-all ${liveOn ? 'left-[13px]' : 'left-[2px]'}`} />
-          </span>
-          <span className="max-lg:hidden">{liveLabel}</span>
-        </button>
+        {showLiveToggle && (
+          <button
+            type="button"
+            onClick={() => void toggleLiveTrading()}
+            title="Live Trading (daily) — connect / disconnect your demat broker account. You must turn it ON every day; it turns OFF automatically at 11:30 PM IST day close."
+            className={`inline-flex cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[10px] py-1 pl-[5px] text-[11px] font-extrabold transition-colors max-lg:p-[5px] ${
+              liveOn
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-400/10 dark:text-emerald-200'
+                : 'border-line bg-soft text-ink2 hover:border-teal/40'
+            }`}
+          >
+            <span className={`relative inline-block h-[15px] w-[26px] shrink-0 rounded-full transition-colors ${liveOn ? 'bg-emerald-500' : 'bg-field'}`}>
+              <span className={`absolute top-[2px] size-[11px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,.25)] transition-all ${liveOn ? 'left-[13px]' : 'left-[2px]'}`} />
+            </span>
+            <span className="max-lg:hidden">{liveLabel}</span>
+          </button>
+        )}
 
         <button type="button" className={topIconClass} title="Broker / Demat Connection Guides (PDF)" onClick={() => void navigate({ to: '/broker-guides' })}>
           <BookOpen className="size-4" />

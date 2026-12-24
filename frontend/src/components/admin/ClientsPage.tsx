@@ -86,6 +86,7 @@ interface ClientFormState {
   auto_deactivate: boolean
   live_trading: string
   wallet: string
+  lot: string
   subadmin_id: string
 }
 
@@ -106,6 +107,7 @@ function initialClientForm(cl: any | null, plans: any[]): ClientFormState {
     auto_deactivate: cl ? cl.auto_deactivate !== false : true,
     live_trading: cl ? (cl.live_trading ? '1' : '0') : '0',
     wallet: String(cl ? cl.wallet ?? 0 : 0),
+    lot: String(cl?.lot ?? 1),
     subadmin_id: cl && cl.subadmin_id != null ? String(cl.subadmin_id) : '',
   }
 }
@@ -409,6 +411,7 @@ export function ClientsPage() {
     setSaving(true)
     const wallet = Number(form.wallet || 0)
     const autoDeact = form.auto_deactivate ? 1 : 0
+    const lotCount = Math.max(1, Math.min(100, Math.round(Number(form.lot) || 1)))
     const id = editClient?.id
     let d: any
     if (id) {
@@ -422,6 +425,7 @@ export function ClientsPage() {
         service_end: form.service_end,
         live_trading: Number(form.live_trading),
         wallet,
+        lot: lotCount,
         script_ids: selectedScriptIds,
         tags: selectedTags,
         validity_cycle: form.validity_cycle,
@@ -442,6 +446,7 @@ export function ClientsPage() {
         service_end: form.service_end,
         live_trading: Number(form.live_trading),
         wallet,
+        lot: lotCount,
         script_ids: selectedScriptIds,
         tags: selectedTags,
         subadmin_id: form.subadmin_id ? Number(form.subadmin_id) : null,
@@ -622,6 +627,7 @@ export function ClientsPage() {
                         <div>{cl.plan_name}</div>
                         <div className="text-[11.5px] text-muted">{accountTypeLabel(cl.account_type)}</div>
                         <div className="text-[11.5px] text-muted">Wallet {fmtMoney(cl.wallet || 0)}</div>
+                        <div className="text-[11.5px] text-muted">Lot {cl.lot ?? 1}</div>
                       </TD>
                       {isAdmin && <TD>{cl.subadmin_name}</TD>}
                       <TD>
@@ -824,6 +830,19 @@ export function ClientsPage() {
             </Field>
             <Field label="Wallet Balance (₹)">
               <Input type="number" value={form.wallet} onChange={(e) => setField('wallet', e.target.value)} />
+            </Field>
+            <Field label="Lot (lots per trade)">
+              <Input
+                type="number"
+                min={1}
+                max={100}
+                step={1}
+                value={form.lot}
+                onChange={(e) => setField('lot', e.target.value)}
+              />
+              <div className="mt-1 text-[11px] leading-snug text-muted">
+                Lot for this client — applies to all trades (admin &amp; user panels) and syncs with ChartingPlatform settings.
+              </div>
             </Field>
             {role === 'admin' && (
               <Field label="SubAdmin">

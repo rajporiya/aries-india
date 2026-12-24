@@ -205,8 +205,8 @@ export function ReportsPage() {
       ])
     } else if (which === 'logs' && logs) {
       title = 'User Logs'
-      cols = ['#', 'Time', 'User', 'Role', 'Action', 'IP']
-      rows = (logs.Data || []).map((l: Row, i: number) => [i + 1, l.created_at, l.user, l.role, l.action, l.ip || ''])
+      cols = ['#', 'Time', 'User', 'Role', 'Action']
+      rows = (logs.Data || []).map((l: Row, i: number) => [i + 1, l.created_at, l.user, l.role, l.action])
     } else if (which === 'service' && service) {
       title = 'Service Reports'
       cols = [
@@ -490,7 +490,7 @@ function LogsTab({
           <SearchInput
             value={q}
             onChange={onQueryChange}
-            placeholder="Search user, role, action, IP..."
+            placeholder="Search user, role, action..."
             className="max-w-none min-w-[200px] flex-1"
           />
           <NativeSelect
@@ -536,7 +536,6 @@ function LogsTab({
                 <TH>USER</TH>
                 <TH>ROLE</TH>
                 <TH>ACTION</TH>
-                <TH>IP</TH>
               </TR>
             </THead>
             <TBody>
@@ -551,12 +550,11 @@ function LogsTab({
                     <Badge variant="gray">{l.role}</Badge>
                   </TD>
                   <TD>{l.action}</TD>
-                  <TD className="whitespace-nowrap font-mono text-[11.5px]">{l.ip || '—'}</TD>
                 </TR>
               ))}
               {rows.length === 0 && (
                 <TR className="hover:bg-transparent">
-                  <TD colSpan={6} className="border-b-0">
+                  <TD colSpan={5} className="border-b-0">
                     <EmptyState
                       icon={<ScrollText />}
                       title={loading && !data ? 'Loading user logs…' : 'No log entries match'}

@@ -22,11 +22,16 @@ Set BROKER_API_BASE to point every adapter at a mock/test server
 from __future__ import annotations
 
 import base64
+import csv
+import datetime as _dt
 import hashlib
 import hmac
 import json
 import os
 import random
+import re
+import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -34,6 +39,22 @@ import urllib.request
 import uuid
 
 DHAN_AUTH_BASE = "https://auth.dhan.co"
+DHAN_SCRIP_MASTER_URL = "https://images.dhan.co/api-data/api-scrip-master.csv"
+DHAN_SCRIP_CACHE_TTL = 12 * 3600
+_DHAN_SCRIP_LOCK = threading.Lock()
+_DHAN_SCRIP_INDEX = None
+_DHAN_SCRIP_INDEX_AT = 0.0
+_DHAN_EXCH_SEGMENT = {
+    ("NSE", "D"): "NSE_FNO",
+    ("BSE", "D"): "BSE_FNO",
+    ("MCX", "D"): "MCX_COMM",
+    ("NSE", "E"): "NSE_EQ",
+    ("BSE", "E"): "BSE_EQ",
+    ("NSE", "C"): "NSE_CURRENCY",
+    ("BSE", "C"): "BSE_CURRENCY",
+}
+_DHAN_OPT_RE = re.compile(r"^([A-Z0-9&]+?)(\d{2}[A-Z]{3}\d{2})([CP])(\d+(?:\.\d+)?)$")
+_DHAN_FUT_RE = re.compile(r"^([A-Z0-9&]+?)(\d{2}[A-Z]{3}\d{2})F$")
 
 DEFAULT_BASES = {
     "DHAN": "https://api.dhan.co",
@@ -290,12 +311,226 @@ def dhan_consume_consent(api_key, api_secret, token_id):
             "raw": resp}
 
 
+def _norm_expiry(v):
+    s = str(v or "").strip()
+    if not s:
+        return ""
+    if re.match(r"^\d{4}-\d{2}-\d{2}", s):
+        return s[:10]
+    compact = s.replace("-", "").replace(" ", "").upper()
+    m = re.match(r"^(\d{2})([A-Z]{3})(\d{2}|\d{4})$", compact)
+    if m:
+        year = int(m.group(3)) if len(m.group(3)) == 4 else 2000 + int(m.group(3))
+        try:
+            month = _dt.datetime.strptime(m.group(2).title(), "%b").month
+            return _dt.date(year, month, int(m.group(1))).isoformat()
+        except Exception:
+            return ""
+    try:
+        return _dt.datetime.strptime(s[:11].title().replace(" ", "-"), "%d-%b-%Y").date().isoformat()
+    except Exception:
+        return s[:10]
+
+
+def _dhan_scrip_csv_path():
+    override = (os.environ.get("DHAN_SCRIP_MASTER_FILE") or "").strip()
+    if override and os.path.exists(override):
+        return override
+    path = os.path.join(tempfile.gettempdir(), "aries_dhan_scrip_master.csv")
+    try:
+        if (os.path.exists(path) and os.path.getsize(path) > 1_000_000
+                and (time.time() - os.path.getmtime(path)) < DHAN_SCRIP_CACHE_TTL):
+            return path
+    except Exception:
+        pass
+    url = (os.environ.get("DHAN_SCRIP_MASTER_URL") or DHAN_SCRIP_MASTER_URL).strip()
+    tmp = path + ".tmp"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=90) as r, open(tmp, "wb") as f:
+            while True:
+                chunk = r.read(1024 * 256)
+                if not chunk:
+                    break
+                f.write(chunk)
+        os.replace(tmp, path)
+        return path
+    except Exception as e:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except Exception:
+            pass
+        if os.path.exists(path) and os.path.getsize(path) > 1_000_000:
+            return path
+        raise BrokerError("Could not download Dhan instrument master: %s" % str(e)[:160])
+
+
+def _build_dhan_scrip_index():
+    global _DHAN_SCRIP_INDEX, _DHAN_SCRIP_INDEX_AT
+    path = _dhan_scrip_csv_path()
+    cutoff = _dt.date.today().isoformat()
+    options, opt_by, futures, cash = {}, {}, {}, {}
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace", newline="") as f:
+            rd = csv.DictReader(f)
+            for row in rd:
+                ex = str(row.get("SEM_EXM_EXCH_ID") or "").strip().upper()
+                seg_raw = str(row.get("SEM_SEGMENT") or "").strip().upper()
+                seg = _DHAN_EXCH_SEGMENT.get((ex, seg_raw))
+                if not seg:
+                    continue
+                sid = str(row.get("SEM_SMST_SECURITY_ID") or "").strip()
+                if not sid or not sid.isdigit():
+                    continue
+                tsym = str(row.get("SEM_TRADING_SYMBOL") or "").strip()
+                custom = str(row.get("SEM_CUSTOM_SYMBOL") or "").strip()
+                inst = str(row.get("SEM_INSTRUMENT_NAME") or "").strip().upper()
+                ex_inst = str(row.get("SEM_EXCH_INSTRUMENT_TYPE") or "").strip().upper()
+                expiry_raw = str(row.get("SEM_EXPIRY_DATE") or "").strip()
+                expiry = expiry_raw[:10] if len(expiry_raw) >= 10 else ""
+                underlying = (tsym.split("-")[0] if "-" in tsym else (custom.split(" ")[0] if custom else "")).strip().upper()
+                if inst in ("OPTIDX", "OPTSTK") or ex_inst == "OP":
+                    if not expiry or expiry < cutoff or not underlying:
+                        continue
+                    try:
+                        strike = round(float(row.get("SEM_STRIKE_PRICE") or 0), 4)
+                    except Exception:
+                        continue
+                    if strike <= 0:
+                        continue
+                    opt = str(row.get("SEM_OPTION_TYPE") or "").strip().upper()
+                    if opt.startswith("CALL"):
+                        opt = "CE"
+                    elif opt.startswith("PUT"):
+                        opt = "PE"
+                    if opt not in ("CE", "PE"):
+                        continue
+                    options[(seg, underlying, expiry, strike, opt)] = (sid, tsym)
+                    opt_by.setdefault((seg, underlying, strike, opt), []).append((expiry, sid, tsym))
+                elif inst in ("FUTIDX", "FUTSTK") or ex_inst == "FUT":
+                    if not expiry or expiry < cutoff or not underlying:
+                        continue
+                    futures.setdefault((seg, underlying), []).append((expiry, sid, tsym))
+                elif seg_raw == "E" or inst in ("EQ", "ES"):
+                    for nm in (tsym.upper(), str(row.get("SM_SYMBOL_NAME") or "").strip().upper(), underlying):
+                        if nm:
+                            cash[(seg, nm)] = (sid, tsym or nm)
+    except BrokerError:
+        raise
+    except Exception as e:
+        raise BrokerError("Could not parse Dhan instrument master: %s" % str(e)[:160])
+    for lst in opt_by.values():
+        lst.sort(key=lambda x: x[0])
+    for lst in futures.values():
+        lst.sort(key=lambda x: x[0])
+    _DHAN_SCRIP_INDEX = {"options": options, "opt_by": opt_by, "futures": futures, "cash": cash}
+    _DHAN_SCRIP_INDEX_AT = time.time()
+    return _DHAN_SCRIP_INDEX
+
+
+def _get_dhan_scrip_index():
+    now = time.time()
+    if _DHAN_SCRIP_INDEX is not None and (now - _DHAN_SCRIP_INDEX_AT) < DHAN_SCRIP_CACHE_TTL:
+        return _DHAN_SCRIP_INDEX
+    with _DHAN_SCRIP_LOCK:
+        now = time.time()
+        if _DHAN_SCRIP_INDEX is not None and (now - _DHAN_SCRIP_INDEX_AT) < DHAN_SCRIP_CACHE_TTL:
+            return _DHAN_SCRIP_INDEX
+        return _build_dhan_scrip_index()
+
+
+def resolve_dhan_security(order, exchange_segment=None):
+    """Resolve a Dhan numeric securityId from the public instrument master for
+    synthetic / token-less contracts (e.g. NIFTY29DEC26C25400, NIFTY29DEC26F, NIFTY)."""
+    _ex, dseg, _short = _exchange_bits(order.get("exchange"), order.get("segment"))
+    seg = str(exchange_segment or dseg or "").upper()
+    tsym = str(order.get("trading_symbol") or "").strip().upper()
+    raw_sym = str(order.get("symbol") or "").strip().upper().split()[0] if str(order.get("symbol") or "").strip() else ""
+    underlying = str(order.get("underlying") or "").strip().upper().split()[0] if str(order.get("underlying") or "").strip() else ""
+    if not underlying:
+        underlying = raw_sym
+    expiry = _norm_expiry(order.get("expiry") or order.get("expirydate") or "")
+    optype = str(order.get("option_type") or order.get("optiontype") or "").strip().upper()
+    try:
+        strike = float(order.get("strike")) if order.get("strike") not in (None, "") else 0.0
+    except Exception:
+        strike = 0.0
+    m_opt = _DHAN_OPT_RE.match(tsym)
+    if m_opt:
+        underlying = m_opt.group(1)
+        expiry = expiry or _norm_expiry(m_opt.group(2))
+        if optype not in ("CE", "PE"):
+            optype = "CE" if m_opt.group(3) == "C" else "PE"
+        if strike <= 0:
+            try:
+                strike = float(m_opt.group(4))
+            except Exception:
+                strike = 0.0
+    else:
+        m_fut = _DHAN_FUT_RE.match(tsym)
+        if m_fut:
+            if not underlying:
+                underlying = m_fut.group(1)
+            expiry = expiry or _norm_expiry(m_fut.group(2))
+    idx = _get_dhan_scrip_index()
+    instr_u = str(order.get("instrument") or order.get("instrument_type") or "").strip().upper()
+    is_future_instr = instr_u in ("FUTIDX", "FUTSTK", "FUTURE", "FUT", "FUTURES")
+    is_option_instr = instr_u.startswith("OPT") or instr_u in ("IO", "SO", "OPTION")
+    is_option = (not is_future_instr) and (is_option_instr or strike > 0 or optype in ("CE", "PE"))
+    if is_option:
+        if seg.endswith("_FNO") and underlying and strike > 0 and optype in ("CE", "PE"):
+            key = (seg, underlying, expiry, round(strike, 4), optype) if expiry else None
+            if key and key in idx["options"]:
+                sid, dts = idx["options"][key]
+                return {"security_id": sid, "trading_symbol": dts, "exchange_segment": seg}
+            cands = idx["opt_by"].get((seg, underlying, round(strike, 4), optype)) or []
+            if cands:
+                today_iso = _dt.date.today().isoformat()
+                future = [x for x in cands if x[0] >= today_iso]
+                pool = future or cands
+                pick = None
+                if expiry:
+                    try:
+                        target_d = _dt.date.fromisoformat(expiry)
+                        pick = min(pool, key=lambda x: abs((_dt.date.fromisoformat(x[0]) - target_d).days))
+                    except Exception:
+                        pick = None
+                if pick is None:
+                    pick = pool[0]
+                return {"security_id": pick[1], "trading_symbol": pick[2], "exchange_segment": seg, "expiry": pick[0]}
+        return None
+    if seg.endswith("_FNO") and underlying:
+        cands = idx["futures"].get((seg, underlying)) or []
+        if cands:
+            if expiry:
+                hit = next((x for x in cands if x[0] == expiry), None)
+                if hit:
+                    return {"security_id": hit[1], "trading_symbol": hit[2], "exchange_segment": seg, "expiry": hit[0]}
+            exp, sid, dts = cands[0]
+            return {"security_id": sid, "trading_symbol": dts, "exchange_segment": seg, "expiry": exp}
+    for nm in (tsym, raw_sym, underlying):
+        if nm and (seg, nm) in idx["cash"]:
+            sid, dts = idx["cash"][(seg, nm)]
+            return {"security_id": sid, "trading_symbol": dts, "exchange_segment": seg}
+    return None
+
+
 def dhan_place_order(c, order):
     base = broker_base("DHAN")
     ex_nse, seg, _ = _exchange_bits(order.get("exchange"), order.get("segment"))
     token = str(order.get("token") or "").strip()
+    resolved = None
     if not token or not token.isdigit():
-        raise BrokerError("Dhan requires a numeric instrument securityId/token for the order")
+        resolved = resolve_dhan_security(order, seg)
+        if not resolved:
+            raise BrokerError("Dhan requires a numeric instrument securityId/token for the order (could not resolve contract %s on %s)" % (_trading_symbol(order) or order.get("symbol") or "?", seg))
+        token = str(resolved.get("security_id") or "")
+        if not token or not token.isdigit():
+            raise BrokerError("Dhan securityId resolution failed for %s" % (_trading_symbol(order) or "?"))
+        order = dict(order)
+        order["token"] = token
+        order["resolved_trading_symbol"] = resolved.get("trading_symbol") or ""
     body = {
         "dhanClientId": str(c.get("userid") or "").strip(),
         "transactionType": str(order.get("transaction_type") or "BUY").upper(),
@@ -305,17 +540,16 @@ def dhan_place_order(c, order):
         "validity": "DAY",
         "securityId": token,
         "quantity": _qty(order),
-        "price": _price(order) if _order_type(order) == "LIMIT" else 0,
-        "afterMarketOrder": False,
-        "amoTime": "",
-        "boProfitValue": "",
-        "boStopLossValue": "",
         "disclosedQuantity": 0,
+        "price": _price(order) if _order_type(order) == "LIMIT" else 0,
+        "triggerPrice": 0,
+        "afterMarketOrder": False,
     }
     code, resp = _http("POST", base + "/v2/orders", _dhan_headers(c), body)
     if code < 300 and isinstance(resp, dict) and (resp.get("orderId") or resp.get("orderStatus")):
         return {"ok": True, "order_id": str(resp.get("orderId") or ""), "status": str(resp.get("orderStatus") or "CONFIRMED"),
-                "filled_price": _price(order), "mode": "LIVE", "message": "Dhan order placed", "raw": resp}
+                "filled_price": _price(order), "mode": "LIVE", "message": "Dhan order placed", "raw": resp,
+                "security_id": token, "resolved_trading_symbol": order.get("resolved_trading_symbol") or ""}
     msg = ""
     if isinstance(resp, dict):
         code_tag = str(resp.get("errorCode") or resp.get("error_code") or "").strip()
@@ -324,7 +558,8 @@ def dhan_place_order(c, order):
         if code_tag and code_tag not in msg:
             msg = (code_tag + " " + msg).strip()
     return {"ok": False, "order_id": "", "status": "REJECTED", "filled_price": 0, "mode": "LIVE",
-            "message": f"Dhan rejected order (HTTP {code}): {msg}", "raw": resp}
+            "message": f"Dhan rejected order (HTTP {code}): {msg}", "raw": resp,
+            "security_id": token, "resolved_trading_symbol": order.get("resolved_trading_symbol") or ""}
 
 
 def dhan_positions(c):
@@ -950,6 +1185,8 @@ def place_order(broker_name, broker_row, order, live=True):
             paper["fallback_reason"] = res.get("message") or "broker rejected order"
             paper["live_attempt"] = {"ok": False, "message": res.get("message"), "raw": res.get("raw")}
             paper["order_id"] = paper["order_id"]
+            if res.get("security_id"):
+                paper["security_id"] = res.get("security_id")
             return paper
         return res
     except BrokerError as e:

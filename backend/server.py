@@ -15,7 +15,6 @@ Demo logins:
 """
 from __future__ import annotations
 
-import ipaddress
 import json
 import os
 import random
@@ -209,7 +208,7 @@ CREATE TABLE IF NOT EXISTS updates (
     id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, version TEXT, description TEXT, created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS activity_logs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT, role TEXT, action TEXT, created_at TEXT, ip TEXT
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT, role TEXT, action TEXT, created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS coupons (
     id INTEGER PRIMARY KEY AUTOINCREMENT, plan_id INTEGER, plan_name TEXT, code TEXT UNIQUE,
@@ -250,22 +249,9 @@ CREATE TABLE IF NOT EXISTS password_resets (
     id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, code_hash TEXT, expires_at TEXT, used INTEGER DEFAULT 0,
     attempts INTEGER DEFAULT 0, created_at TEXT, ip TEXT
 );
-CREATE TABLE IF NOT EXISTS user_script_logs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, script_id INTEGER, strategy TEXT, symbol TEXT,
-    action TEXT, detail TEXT, created_at TEXT
-);
 CREATE TABLE IF NOT EXISTS transaction_requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, request_type TEXT, amount REAL DEFAULT 0, note TEXT,
     status TEXT DEFAULT 'Pending', review_note TEXT, reviewed_by TEXT, created_at TEXT, updated_at TEXT
-);
-CREATE TABLE IF NOT EXISTS master_accounts (
-    username TEXT PRIMARY KEY, enabled INTEGER DEFAULT 0, display_name TEXT, bio TEXT, max_followers INTEGER DEFAULT 100,
-    fee_pct REAL DEFAULT 0, created_at TEXT, updated_at TEXT
-);
-CREATE TABLE IF NOT EXISTS copy_trading (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, follower_username TEXT, master_username TEXT, allocation REAL DEFAULT 0,
-    multiplier REAL DEFAULT 1, status TEXT DEFAULT 'Active', created_at TEXT, updated_at TEXT,
-    UNIQUE(follower_username, master_username)
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS wallet_transactions (
@@ -307,6 +293,32 @@ DEFAULT_STRATEGY_TAGS = [
     "Priceactionscalping", "StockPulse", "TRENDINGSCALP", "TradeReactor", "StrikeZoneAI",
     "BNOPTIONHUNTER", "Thewheel", "ADIndex", "ABPHOENIX", "Alphasignal", "brahmashtra",
     "ARIESPLUS", "AREISMARVO", "ARIESFBO", "ARIESRETESTPRO",
+]
+
+# Complete built-in strategy catalog shown on Admin -> Strategy Today even when no bot
+# script is configured and no trade exists for the selected date.
+STRATEGY_CATALOG = [
+    ("One Directional", "Scalping"), ("Multi Directional", "Scalping"),
+    ("Multi_Conditional", "Scalping"), ("Fixed Price", "Scalping"),
+    ("LongStrangle", "Option Strategy"), ("ShortStrangle", "Option Strategy"),
+    ("LongStraddle", "Option Strategy"), ("ShortStraddle", "Option Strategy"),
+    ("LongIronButterfly", "Option Strategy"), ("ShortIronButterfly", "Option Strategy"),
+    ("LongIronCondor", "Option Strategy"), ("ShortIronCondor", "Option Strategy"),
+    ("BearCallSpread", "Option Strategy"), ("BearPutSpread", "Option Strategy"),
+    ("BullCallSpread", "Option Strategy"), ("BullPutSpread", "Option Strategy"),
+    ("BullCallLadder", "Option Strategy"), ("BearPutLadder", "Option Strategy"),
+    ("CoveredCall", "Option Strategy"), ("CoveredPut", "Option Strategy"),
+    ("LongCollar", "Option Strategy"), ("ShortCollar", "Option Strategy"),
+    ("RatioCallSpread", "Option Strategy"), ("RatioPutSpread", "Option Strategy"),
+    ("ShortShifting", "Option Strategy"), ("LongShifting", "Option Strategy"),
+    ("ShortFourLegStretegy", "Option Strategy"), ("LongFourLegStretegy", "Option Strategy"),
+    ("CandlestickPattern", "Pattern"), ("ChartingPattern", "Pattern"),
+    ("MomentumPicker", "Golden Strategy"), ("Super MACD DMI", "Golden Strategy"),
+    ("Jobbing", "Golden Strategy"), ("Indicator", "Golden Strategy"),
+    ("Golden Crossover", "Golden Strategy"), ("EMA Crossover", "Golden Strategy"),
+    ("SuperTrend", "Golden Strategy"), ("RSI Divergence", "Golden Strategy"),
+    ("ChartingPlatform", "ChartingPlatform"), ("Cash", "ChartingPlatform"),
+    ("Charting Signal", "ChartingPlatform"), ("Option Chain Signal", "ChartingPlatform"),
 ]
 
 
@@ -633,6 +645,105 @@ def get_setting(key, default=""):
         return r["value"] if r and r["value"] is not None else default
     except Exception:
         return default
+
+
+def _client_lot(conn, username):
+    """Admin-set per-client lot count (panels.lot). Different clients can have different lots."""
+    try:
+        r = conn.execute("SELECT lot FROM panels WHERE lower(username)=lower(?)",
+                         (str(username or "").strip(),)).fetchone()
+        if r is not None and r["lot"] is not None:
+            return max(1, min(100, int(round(float(r["lot"])))))
+    except Exception:
+        pass
+    return 1
+
+
+def _sync_client_lot(conn, username, lot, old_lot=None, charting=True, sync_symbols=True):
+    """Save the per-client lot on the client panel and keep ChartingPlatform settings in sync."""
+    uname = str(username or "").strip()
+    if not uname:
+        return 1
+    try:
+        new_lot = max(1, min(100, int(round(float(lot or 1)))))
+    except Exception:
+        new_lot = 1
+    now_str = ist_now().strftime("%Y-%m-%d %H:%M:%S")
+    row = conn.execute("SELECT id, lot FROM panels WHERE lower(username)=lower(?)", (uname,)).fetchone()
+    prev = None
+    if row is not None:
+        try:
+            prev = max(1, min(100, int(round(float(row["lot"] or 1)))))
+        except Exception:
+            prev = 1
+        conn.execute("UPDATE panels SET lot=?, updated_at=? WHERE id=?", (new_lot, now_str, row["id"]))
+    else:
+        try:
+            conn.execute("""INSERT INTO panels (username, plan, trading_status, admin_status, running_trade, trade_per_day,
+                                                max_profit, max_loss, notes, updated_at, lot)
+                            VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                         (uname, "-", "Off", "Off", 0, 5, 2500, 1500, "Panel created", now_str, new_lot))
+        except Exception:
+            pass
+    if charting:
+        try:
+            old_base = old_lot if old_lot is not None else prev
+            rows = conn.execute("SELECT * FROM charting_settings WHERE lower(username)=lower(?)", (uname,)).fetchall()
+            for cr in rows:
+                try:
+                    sl = json.loads(cr["symbol_lots"] or "{}")
+                    if not isinstance(sl, dict):
+                        sl = {}
+                except Exception:
+                    sl = {}
+                if sync_symbols and old_base is not None:
+                    for k, v in list(sl.items()):
+                        try:
+                            if int(round(float(v))) == int(old_base):
+                                sl[k] = new_lot
+                        except Exception:
+                            pass
+                conn.execute("UPDATE charting_settings SET lots=?, symbol_lots=?, updated_at=? WHERE id=?",
+                             (float(new_lot), json.dumps(sl), now_str, cr["id"]))
+        except Exception:
+            pass
+    return new_lot
+
+
+def sync_client_lots_from_charting(conn):
+    """One-time migration: carry existing ChartingPlatform saved lots into panels.lot
+    so users who already had a saved ChartingPlatform Lot are not reset to 1."""
+    try:
+        ver = conn.execute("SELECT value FROM settings WHERE key='client_lot_sync_version'").fetchone()
+        if ver and str(ver[0]) == "1":
+            return
+        rows = conn.execute("""SELECT username, lots FROM charting_settings
+                               ORDER BY CASE WHEN segment='NSE_Option' THEN 0 ELSE 1 END, id""").fetchall()
+        seen = set()
+        for r in rows:
+            uname = str(r["username"] or "").strip()
+            if not uname or uname.lower() in seen:
+                continue
+            seen.add(uname.lower())
+            try:
+                lot = max(1, min(100, int(round(float(r["lots"] or 1)))))
+            except Exception:
+                lot = 1
+            if lot <= 1:
+                continue
+            prow = conn.execute("SELECT lot FROM panels WHERE lower(username)=lower(?)", (uname,)).fetchone()
+            cur_lot = 1
+            if prow is not None and prow["lot"] is not None:
+                try:
+                    cur_lot = int(round(float(prow["lot"])))
+                except Exception:
+                    cur_lot = 1
+            if cur_lot <= 1:
+                _sync_client_lot(conn, uname, lot, old_lot=cur_lot, sync_symbols=False)
+        conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('client_lot_sync_version','1')")
+        conn.commit()
+    except Exception:
+        pass
 
 
 def subscription_active(u):
@@ -1118,12 +1229,12 @@ def nse_market_open_now():
 # ---------------------------------------------------------------------------
 # Daily Live Trading toggle (top-bar "Broker · Live ON")
 # - A user must turn Live Trading ON every day.
-# - It turns OFF automatically once the trading day is over (3:30 PM IST).
+# - It turns OFF automatically at 11:30 PM IST (MCX close; NSE closes 3:30 PM).
 # - Admin trades / automated strategy bots are skipped for any user whose
 #   daily Live Trading toggle is not ON for today.
 # ---------------------------------------------------------------------------
-LIVE_TRADING_AUTO_OFF_MIN = 15 * 60 + 30  # 3:30 PM IST (Indian market close)
-LIVE_TRADING_AUTO_OFF_LABEL = "3:30 PM IST"
+LIVE_TRADING_AUTO_OFF_MIN = 23 * 60 + 30  # 11:30 PM IST (MCX session close; NSE ends 3:30 PM)
+LIVE_TRADING_AUTO_OFF_LABEL = "11:30 PM IST"
 
 
 def _live_trading_today(now=None):
@@ -1359,6 +1470,406 @@ def build_nse_market_payload():
     if not m["live"]:
         payload["stale"] = True
         payload["message"] = "Showing last cached NSE data (" + (m["error"] or "refresh pending") + ")"
+    return payload
+
+
+# ============================================================================
+# Commodity market feed — MCX India futures (real INR prices via Moneycontrol
+# price API: pricefeed/mcx/commodityfutures + commodity expiry list)
+# ============================================================================
+COMMODITY_QUOTE_INTERVAL = 4.0
+COMMODITY_HISTORY_TTL = 900.0
+MCX_PRICE_BASE = "https://priceapi.moneycontrol.com"
+MCX_PRICE_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Origin": "https://www.moneycontrol.com",
+    "Referer": "https://www.moneycontrol.com/",
+}
+COMMODITY_SYMBOLS = [
+    {"symbol": "GOLD", "short": "GOLD", "mcx": "GOLD", "category": "PRECIOUS METALS", "exchange": "MCX", "unit": "₹ / 10 g", "base": 125600.0, "prev": 124272.0},
+    {"symbol": "GOLD MINI", "short": "GOLD MINI", "mcx": "GOLDM", "category": "PRECIOUS METALS", "exchange": "MCX", "unit": "₹ / 10 g", "base": 124699.0, "prev": 123484.0},
+    {"symbol": "GOLD PETAL", "short": "GOLD PETAL", "mcx": "GOLDPETAL", "category": "PRECIOUS METALS", "exchange": "MCX", "unit": "₹ / 1 g", "base": 12549.0, "prev": 12437.0},
+    {"symbol": "GOLD GUINEA", "short": "GOLD GUINEA", "mcx": "GOLDGUINEA", "category": "PRECIOUS METALS", "exchange": "MCX", "unit": "₹ / 8 g", "base": 100342.0, "prev": 99443.0},
+    {"symbol": "SILVER", "short": "SILVER", "mcx": "SILVER", "category": "PRECIOUS METALS", "exchange": "MCX", "unit": "₹ / kg", "base": 149945.0, "prev": 147671.0},
+    {"symbol": "SILVER MINI", "short": "SILVER MINI", "mcx": "SILVERM", "category": "PRECIOUS METALS", "exchange": "MCX", "unit": "₹ / kg", "base": 151466.0, "prev": 149201.0},
+    {"symbol": "SILVER MICRO", "short": "SILVER MICRO", "mcx": "SILVERMIC", "category": "PRECIOUS METALS", "exchange": "MCX", "unit": "₹ / kg", "base": 151465.0, "prev": 149178.0},
+    {"symbol": "CRUDE OIL", "short": "CRUDE OIL", "mcx": "CRUDEOIL", "category": "ENERGY", "exchange": "MCX", "unit": "₹ / bbl", "base": 7544.0, "prev": 7569.0},
+    {"symbol": "CRUDE OIL MINI", "short": "CRUDE MINI", "mcx": "CRUDEOILM", "category": "ENERGY", "exchange": "MCX", "unit": "₹ / bbl", "base": 7542.0, "prev": 7570.0},
+    {"symbol": "NATURAL GAS", "short": "NAT GAS", "mcx": "NATURALGAS", "category": "ENERGY", "exchange": "MCX", "unit": "₹ / MMBtu", "base": 320.40, "prev": 327.0},
+    {"symbol": "NATURAL GAS MINI", "short": "NAT GAS MINI", "mcx": "NATGASMINI", "category": "ENERGY", "exchange": "MCX", "unit": "₹ / MMBtu", "base": 320.50, "prev": 327.0},
+    {"symbol": "ELECTRICITY", "short": "ELECTRICITY", "mcx": "ELECDMBL", "category": "ENERGY", "exchange": "MCX", "unit": "₹ / MWh", "base": 5965.0, "prev": 6037.0},
+    {"symbol": "COPPER", "short": "COPPER", "mcx": "COPPER", "category": "BASE METALS", "exchange": "MCX", "unit": "₹ / kg", "base": 1153.80, "prev": 1149.60},
+    {"symbol": "ALUMINIUM", "short": "ALUMINIUM", "mcx": "ALUMINIUM", "category": "BASE METALS", "exchange": "MCX", "unit": "₹ / kg", "base": 285.20, "prev": 288.05},
+    {"symbol": "ALUMINIUM MINI", "short": "ALUMINIUM MINI", "mcx": "ALUMINI", "category": "BASE METALS", "exchange": "MCX", "unit": "₹ / kg", "base": 286.60, "prev": 289.70},
+    {"symbol": "ZINC", "short": "ZINC", "mcx": "ZINC", "category": "BASE METALS", "exchange": "MCX", "unit": "₹ / kg", "base": 361.80, "prev": 356.05},
+    {"symbol": "ZINC MINI", "short": "ZINC MINI", "mcx": "ZINCMINI", "category": "BASE METALS", "exchange": "MCX", "unit": "₹ / kg", "base": 358.75, "prev": 352.10},
+    {"symbol": "LEAD", "short": "LEAD", "mcx": "LEAD", "category": "BASE METALS", "exchange": "MCX", "unit": "₹ / kg", "base": 191.85, "prev": 191.55},
+    {"symbol": "LEAD MINI", "short": "LEAD MINI", "mcx": "LEADMINI", "category": "BASE METALS", "exchange": "MCX", "unit": "₹ / kg", "base": 196.00, "prev": 196.85},
+    {"symbol": "NICKEL", "short": "NICKEL", "mcx": "NICKEL", "category": "BASE METALS", "exchange": "MCX", "unit": "₹ / kg", "base": 1424.40, "prev": 1418.50},
+    {"symbol": "MENTHA OIL", "short": "MENTHA OIL", "mcx": "MENTHAOIL", "category": "AGRICULTURE", "exchange": "MCX", "unit": "₹ / kg", "base": 1285.00, "prev": 1283.50},
+]
+COMMODITY_SYMBOL_BY_MCX = {c["mcx"]: c for c in COMMODITY_SYMBOLS}
+COMMODITY_SYMBOL_BY_NAME = {c["symbol"]: c["mcx"] for c in COMMODITY_SYMBOLS}
+COMMODITY_SYMBOL_BY_SHORT = {c["short"]: c["mcx"] for c in COMMODITY_SYMBOLS}
+_COMMODITY_LOCK = _threading.Lock()
+COMMODITY_STATE = {"quotes": {}, "history": {}, "expiries": {}, "at": 0.0, "updated_at": "", "last_error": None, "cycles": 0, "history_at": 0.0}
+
+
+def _mcx_code(symbol):
+    """Normalise an MCX code / display name / alias (e.g. 'GOLD MINI' -> 'GOLDM')."""
+    txt = " ".join(str(symbol or "").upper().split())
+    if not txt:
+        return None
+    if txt in COMMODITY_SYMBOL_BY_MCX:
+        return txt
+    if txt in COMMODITY_SYMBOL_BY_NAME:
+        return COMMODITY_SYMBOL_BY_NAME[txt]
+    if txt in COMMODITY_SYMBOL_BY_SHORT:
+        return COMMODITY_SYMBOL_BY_SHORT[txt]
+    compact = re.sub(r"[^A-Z0-9]", "", txt)
+    for cfg in COMMODITY_SYMBOLS:
+        if compact and compact in (re.sub(r"[^A-Z0-9]", "", cfg["mcx"]), re.sub(r"[^A-Z0-9]", "", cfg["symbol"]), re.sub(r"[^A-Z0-9]", "", cfg["short"])):
+            return cfg["mcx"]
+    return None
+
+
+def _is_mcx_symbol(symbol):
+    return _mcx_code(symbol) is not None
+
+
+def _mcx_live_price(code):
+    """Live MCX LTP from the commodity feed cache; fetches the quote once if the cache is cold."""
+    code = _mcx_code(code)
+    if not code:
+        return None, False
+    with _COMMODITY_LOCK:
+        q = COMMODITY_STATE["quotes"].get(code)
+    if isinstance(q, dict):
+        px = _num_or_none(q.get("lastPrice"))
+        if px:
+            return round(float(px), 2), True
+    cfg = COMMODITY_SYMBOL_BY_MCX.get(code)
+    if not cfg:
+        return None, False
+    try:
+        d = _mcx_fetch_quote(cfg)
+        if isinstance(d, dict):
+            px = _num_or_none(d.get("lastPrice"))
+            if px:
+                now = _time.time()
+                with _COMMODITY_LOCK:
+                    qmap = dict(COMMODITY_STATE["quotes"])
+                    qmap[code] = d
+                    COMMODITY_STATE["quotes"] = qmap
+                    COMMODITY_STATE["at"] = now
+                    COMMODITY_STATE["updated_at"] = ist_now().strftime("%H:%M:%S")
+                return round(float(px), 2), True
+    except Exception:
+        pass
+    base = cfg.get("base")
+    return (round(float(base), 2), False) if base else (None, False)
+
+
+def commodity_market_open_now():
+    """MCX India trading session: Monday-Friday 09:00-23:30 IST."""
+    n = ist_now()
+    if n.weekday() >= 5:
+        return False
+    mins = n.hour * 60 + n.minute
+    return 9 * 60 <= mins <= 23 * 60 + 30
+
+
+def _num_or_none(v):
+    try:
+        if v is None or v == "":
+            return None
+        return float(v)
+    except Exception:
+        return None
+
+
+def _mcx_get_json(url, timeout=8):
+    req = _urllib_request.Request(url, headers=MCX_PRICE_HEADERS)
+    with _urllib_request.urlopen(req, timeout=timeout) as r:
+        raw = r.read().decode("utf-8", "replace")
+    return json.loads(raw)
+
+
+def _mcx_fetch_expiry(code):
+    url = (MCX_PRICE_BASE + "/technicalCompanyData/commodity/getExpiryDates?symbol=" + urllib.parse.quote(code)
+           + "&exchange=MCX&type=futures&deviceType=W")
+    j = _mcx_get_json(url, timeout=8)
+    de = j.get("default_expiry") if isinstance(j, dict) else None
+    exp = ""
+    if isinstance(de, list) and de:
+        exp = str(de[0] or "")
+    elif isinstance(de, str):
+        exp = de
+    if not exp:
+        dl = (j.get("dataList") if isinstance(j, dict) else None) or []
+        if dl and isinstance(dl[0], list) and dl[0]:
+            exp = str(dl[0][0] or "")
+    return exp or None
+
+
+def _mcx_expiry_for(code, force=False):
+    now = _time.time()
+    with _COMMODITY_LOCK:
+        hit = COMMODITY_STATE["expiries"].get(code)
+    if hit and not force and now - float(hit[0]) < 21600 and hit[1]:
+        return hit[1]
+    try:
+        exp = _mcx_fetch_expiry(code)
+    except Exception:
+        exp = None
+    if exp:
+        with _COMMODITY_LOCK:
+            COMMODITY_STATE["expiries"][code] = (now, exp)
+        return exp
+    return hit[1] if hit else None
+
+
+def _mcx_fetch_quote(cfg):
+    code = cfg["mcx"]
+    exp = _mcx_expiry_for(code)
+    if not exp:
+        return None
+    url = (MCX_PRICE_BASE + "/pricefeed/mcx/commodityfutures/" + urllib.parse.quote(code)
+           + "?expiry=" + urllib.parse.quote(exp))
+    try:
+        j = _mcx_get_json(url, timeout=8)
+    except Exception:
+        j = None
+    d = j.get("data") if isinstance(j, dict) else None
+    if (not isinstance(d, dict)) or d.get("lastPrice") in (None, ""):
+        # Contract may have rolled — refresh the expiry list once.
+        exp2 = _mcx_expiry_for(code, force=True)
+        if not exp2 or exp2 == exp:
+            return None
+        url = (MCX_PRICE_BASE + "/pricefeed/mcx/commodityfutures/" + urllib.parse.quote(code)
+               + "?expiry=" + urllib.parse.quote(exp2))
+        try:
+            j = _mcx_get_json(url, timeout=8)
+        except Exception:
+            return None
+        d = j.get("data") if isinstance(j, dict) else None
+        if (not isinstance(d, dict)) or d.get("lastPrice") in (None, ""):
+            return None
+    d = dict(d)
+    d["_expiry"] = d.get("EXPIRY") or exp
+    return d
+
+
+def _mcx_fetch_quotes():
+    fetched = {}
+    with _futures.ThreadPoolExecutor(max_workers=min(8, len(COMMODITY_SYMBOLS))) as ex:
+        futs = {ex.submit(_mcx_fetch_quote, c): c for c in COMMODITY_SYMBOLS}
+        for f in _futures.as_completed(futs):
+            cfg = futs[f]
+            try:
+                d = f.result()
+                if d:
+                    fetched[cfg["mcx"]] = d
+            except Exception:
+                pass
+    return fetched
+
+
+def _mcx_fetch_history(cfg, expiry):
+    symbol = "%s_%s_mcx" % (cfg["mcx"], expiry)
+    now = int(_time.time())
+    frm = now - 365 * 86400
+    url = (MCX_PRICE_BASE + "/techCharts/commodity/history?symbol=" + urllib.parse.quote(symbol)
+           + "&resolution=1D&from=%d&to=%d&countback=365&currencyCode=INR" % (frm, now))
+    j = _mcx_get_json(url, timeout=10)
+    ts = j.get("t") or []
+    cs = j.get("c") or []
+    pairs = [(int(t), float(cl)) for t, cl in zip(ts, cs) if cl is not None]
+    if not pairs:
+        return None
+    last_ts, last_px = pairs[-1]
+    cutoff = last_ts - 30 * 86400
+    base30 = None
+    for t, cl in pairs:
+        if t >= cutoff:
+            base30 = cl
+            break
+    p30 = round((last_px - base30) / base30 * 100.0, 2) if base30 else None
+    base1y = pairs[0][1]
+    p1y = round((last_px - base1y) / base1y * 100.0, 2) if base1y else None
+    return {"per_change_30d": p30, "per_change_365d": p1y}
+
+
+def _mcx_fetch_histories(quotes):
+    fetched = {}
+    jobs = []
+    for cfg in COMMODITY_SYMBOLS:
+        q = quotes.get(cfg["mcx"]) or {}
+        exp = str(q.get("_expiry") or q.get("EXPIRY") or "")
+        if not exp:
+            exp = _mcx_expiry_for(cfg["mcx"]) or ""
+        if exp:
+            jobs.append((cfg, exp))
+    if not jobs:
+        return fetched
+    with _futures.ThreadPoolExecutor(max_workers=min(6, len(jobs))) as ex:
+        futs = {ex.submit(_mcx_fetch_history, cfg, exp): cfg for cfg, exp in jobs}
+        for f in _futures.as_completed(futs):
+            cfg = futs[f]
+            try:
+                r = f.result()
+                if r:
+                    fetched[cfg["mcx"]] = r
+            except Exception:
+                pass
+    return fetched
+
+
+def _commodity_worker_loop():
+    _time.sleep(0.25)
+    while True:
+        is_open = commodity_market_open_now()
+        try:
+            fetched = _mcx_fetch_quotes()
+            now = _time.time()
+            qsnap = {}
+            with _COMMODITY_LOCK:
+                if fetched:
+                    qmap = dict(COMMODITY_STATE["quotes"])
+                    qmap.update(fetched)
+                    COMMODITY_STATE["quotes"] = qmap
+                    COMMODITY_STATE["at"] = now
+                    COMMODITY_STATE["updated_at"] = ist_now().strftime("%H:%M:%S")
+                    COMMODITY_STATE["last_error"] = None
+                    COMMODITY_STATE["cycles"] = int(COMMODITY_STATE.get("cycles") or 0) + 1
+                else:
+                    COMMODITY_STATE["last_error"] = "MCX price feed returned no quotes"
+                need_hist = (not COMMODITY_STATE.get("history")) or (now - float(COMMODITY_STATE.get("history_at") or 0) > COMMODITY_HISTORY_TTL)
+                qsnap = {k: dict(v) for k, v in COMMODITY_STATE["quotes"].items() if isinstance(v, dict)}
+            if need_hist:
+                hist = _mcx_fetch_histories(qsnap)
+                if hist:
+                    with _COMMODITY_LOCK:
+                        hmap = dict(COMMODITY_STATE["history"])
+                        hmap.update(hist)
+                        COMMODITY_STATE["history"] = hmap
+                        COMMODITY_STATE["history_at"] = now
+        except Exception as e:
+            with _COMMODITY_LOCK:
+                COMMODITY_STATE["last_error"] = "%s: %s" % (type(e).__name__, e)
+        _time.sleep(COMMODITY_QUOTE_INTERVAL if is_open else 15.0)
+
+
+def build_commodity_market_payload():
+    now = _time.time()
+    with _COMMODITY_LOCK:
+        quotes = {k: dict(v) for k, v in COMMODITY_STATE["quotes"].items() if isinstance(v, dict)}
+        history = dict(COMMODITY_STATE["history"])
+        at = float(COMMODITY_STATE.get("at") or 0)
+        updated_at = str(COMMODITY_STATE.get("updated_at") or "")
+        last_error = COMMODITY_STATE.get("last_error")
+    if not quotes:
+        try:
+            fetched = _mcx_fetch_quotes()
+            if fetched:
+                now2 = _time.time()
+                with _COMMODITY_LOCK:
+                    qmap = dict(COMMODITY_STATE["quotes"])
+                    qmap.update(fetched)
+                    COMMODITY_STATE["quotes"] = qmap
+                    COMMODITY_STATE["at"] = now2
+                    COMMODITY_STATE["updated_at"] = ist_now().strftime("%H:%M:%S")
+                    COMMODITY_STATE["cycles"] = int(COMMODITY_STATE.get("cycles") or 0) + 1
+                    COMMODITY_STATE["last_error"] = None
+                    quotes = {k: dict(v) for k, v in qmap.items()}
+                    at = now2
+                    updated_at = COMMODITY_STATE["updated_at"]
+        except Exception as e:
+            last_error = "%s: %s" % (type(e).__name__, e)
+    live_any = bool(quotes)
+    items = []
+    adv = dec = unch = 0
+    max_tick = 0
+    max_upd = ""
+    for c in COMMODITY_SYMBOLS:
+        q = quotes.get(c["mcx"]) or {}
+        price_raw = _num_or_none(q.get("lastPrice"))
+        row_live = price_raw is not None
+        price = round(price_raw, 2) if row_live else round(float(c["base"]), 2)
+        prev_raw = _num_or_none(q.get("prevClose"))
+        prev = round(prev_raw, 2) if prev_raw not in (None, 0) else round(float(c.get("prev") or price), 2)
+        change_raw = _num_or_none(q.get("change"))
+        change = round(change_raw, 2) if change_raw is not None else round(price - prev, 2)
+        pct_raw = _num_or_none(q.get("perChange"))
+        pct = round(pct_raw, 2) if pct_raw is not None else (round(change / prev * 100.0, 2) if prev else 0.0)
+        if pct > 0:
+            adv += 1
+        elif pct < 0:
+            dec += 1
+        else:
+            unch += 1
+        hs = history.get(c["mcx"]) or {}
+        tick = int(_num_or_none(q.get("lastupdEpoch")) or 0)
+        if tick > max_tick:
+            max_tick = tick
+        if str(q.get("lastupdTime") or "") > max_upd:
+            max_upd = str(q.get("lastupdTime") or "")
+        exp = str(q.get("_expiry") or q.get("EXPIRY") or "")
+        month = str(q.get("contractMonth") or "").strip()
+        contract_bits = []
+        if month:
+            contract_bits.append(month)
+        if exp:
+            contract_bits.append("Exp " + exp)
+        contract = " · ".join(contract_bits) if contract_bits else c["mcx"]
+        o = _num_or_none(q.get("openPrice"))
+        h = _num_or_none(q.get("highPrice"))
+        l = _num_or_none(q.get("lowPrice"))
+        items.append({
+            "symbol": c["symbol"], "short": c["short"], "index_symbol": "MCX · " + c["mcx"],
+            "mcx_symbol": c["mcx"], "category": c["category"], "exchange": "MCX", "unit": c["unit"],
+            "decimals": 2, "contract": contract, "expiry": exp, "contract_month": month,
+            "price": price, "change": change, "change_pct": pct,
+            "open": round(o, 2) if o is not None else None,
+            "high": round(h, 2) if h is not None else None,
+            "low": round(l, 2) if l is not None else None,
+            "prev_close": prev,
+            "per_change_30d": hs.get("per_change_30d"),
+            "per_change_365d": hs.get("per_change_365d"),
+            "open_interest": _num_or_none(q.get("openInt")),
+            "volume": _num_or_none(q.get("tradedVol")),
+            "tick_time": tick, "last_upd": str(q.get("lastupdTime") or ""), "live": row_live,
+        })
+    ts = ist_now().strftime("%d-%b-%Y %H:%M:%S")
+    if max_tick:
+        try:
+            ts = (datetime.utcfromtimestamp(max_tick / 1000.0) + timedelta(hours=5, minutes=30)).strftime("%d-%b-%Y %H:%M:%S")
+        except Exception:
+            pass
+    market_open = commodity_market_open_now()
+    stale = bool(at and (now - at > 45))
+    payload = {
+        "Status": True, "status": True, "source": "MCX" if live_any else "SIMULATED",
+        "live": bool(live_any and not stale), "timestamp": ts,
+        "advances": adv, "declines": dec, "unchanged": unch,
+        "fetched_at": datetime.fromtimestamp(at).strftime("%Y-%m-%d %H:%M:%S") if at else "",
+        "age_seconds": round(now - at, 1) if at else None,
+        "all_count": len(items),
+        "market_state": [{"market": "MCX India", "marketStatus": "Open" if market_open else "Closed"}],
+        "indices": items,
+        "fast_feed": {"active": sum(1 for x in items if x.get("live")), "symbols": len(COMMODITY_SYMBOLS),
+                      "updated_at": updated_at, "tick_ms": int(COMMODITY_QUOTE_INTERVAL * 1000),
+                      "source": "Moneycontrol price API — MCX India futures"},
+        "market_open": market_open, "ist_time": ist_now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    if not live_any:
+        payload["stale"] = True
+        payload["message"] = "Live MCX commodity feed unavailable — showing fallback prices" + ((" (" + str(last_error) + ")") if last_error else "")
+    elif stale:
+        payload["stale"] = True
+        payload["message"] = "Showing last cached MCX prices (" + (str(last_error) if last_error else "refresh pending") + ")"
     return payload
 
 
@@ -2273,6 +2784,15 @@ ENGINE_BASE_PRICE = {"NIFTY": 25650.0, "BANKNIFTY": 63600.0, "FINNIFTY": 28600.0
 
 def _engine_spot(symbol):
     sym = str(symbol or "NIFTY").upper().strip()
+    # MCX India commodity futures: use the live MCX feed (Moneycontrol price API).
+    _mcode = _mcx_code(sym)
+    if _mcode:
+        try:
+            px, live = _mcx_live_price(_mcode)
+            if px:
+                return float(px), bool(live)
+        except Exception:
+            pass
     qname = ENGINE_INDEX_QUOTE.get(sym)
     if qname:
         try:
@@ -2442,15 +2962,31 @@ def _engine_signal(sc, cfg, family, strategy_name, now, rnd):
         return None
 
 
-def _engine_execute_order(conn, username, symbol, exchange, side, qty, price, live_req, now_str, position_id=None, strategy_name="", token="", trading_symbol=""):
+def _engine_execute_order(conn, username, symbol, exchange, side, qty, price, live_req, now_str, position_id=None, strategy_name="", token="", trading_symbol="", underlying="", instrument="", expiry="", strike=None, option_type=""):
     brow = conn.execute("SELECT * FROM broker_accounts WHERE username=?", (username,)).fetchone()
     bname = brow["broker_name"] if brow else ""
     order = {"username": username, "symbol": symbol, "trading_symbol": trading_symbol or symbol, "token": token or "",
              "exchange": exchange or "NFO", "segment": "", "transaction_type": side, "quantity": qty,
-             "order_type": "MARKET", "product": "INTRADAY", "price": price, "strategy": strategy_name}
+             "order_type": "MARKET", "product": "INTRADAY", "price": price, "strategy": strategy_name,
+             "underlying": underlying or symbol or "", "instrument": instrument or "",
+             "expiry": expiry or "", "strike": strike if strike is not None else "", "option_type": option_type or ""}
     do_live = bool(live_req and brow and brow["connected"])
     res = _brokers.place_order(bname, _broker_row_plain(brow), order, live=do_live)
     mode = res.get("mode") or ("LIVE" if res.get("ok") and not res.get("fallback_reason") else "PAPER")
+    if do_live:
+        if mode == "LIVE" and not res.get("fallback_reason"):
+            print("[LIVE ORDER OK] user=%s %s %g %s broker=%s order=%s" % (
+                username, side, qty, trading_symbol or symbol, bname, res.get("order_id") or "-"), flush=True)
+        else:
+            reason = res.get("fallback_reason") or res.get("message") or "unknown error"
+            print("[LIVE ORDER REJECTED] user=%s %s %g %s broker=%s mode=%s reason=%s" % (
+                username, side, qty, trading_symbol or symbol, bname, mode, reason), flush=True)
+            la = res.get("live_attempt") or {}
+            if la.get("raw") is not None:
+                try:
+                    print("  broker_response=%s" % json.dumps(la.get("raw"))[:1200], flush=True)
+                except Exception:
+                    print("  broker_response=%s" % str(la.get("raw"))[:1200], flush=True)
     try:
         conn.execute("INSERT INTO orders (username, position_id, broker_name, broker_order_id, symbol, trading_symbol, exchange, transaction_type, quantity, order_type, product, price, filled_price, status, mode, message, fallback_reason, raw, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                      (username, position_id, bname, res.get("order_id") or "", symbol, trading_symbol or symbol, exchange or "NFO",
@@ -2485,12 +3021,31 @@ def _engine_close_position(conn, pos, exit_px, reason, by="Engine", now=None):
     do_live = bool(mode_req_live and brow and brow["connected"])
     exit_side = "SELL" if sign > 0 else "BUY"
     trading_sym = notes.get("contract") or pos["symbol"]
-    order = {"username": pos["username"], "symbol": pos["symbol"], "trading_symbol": trading_sym, "token": "",
+    order = {"username": pos["username"], "symbol": pos["symbol"], "trading_symbol": trading_sym, "token": str(notes.get("entry_token") or ""),
              "exchange": pos["exchange"] or "NFO", "segment": "", "transaction_type": exit_side,
-             "quantity": qty, "order_type": "MARKET", "product": "INTRADAY", "price": exit_px, "strategy": pos["strategy_name"]}
+             "quantity": qty, "order_type": "MARKET", "product": "INTRADAY", "price": exit_px, "strategy": pos["strategy_name"],
+             "underlying": notes.get("underlying") or pos["symbol"],
+             "instrument": notes.get("instrument") or "",
+             "expiry": notes.get("expiry") or "",
+             "strike": notes.get("strike", ""),
+             "option_type": notes.get("option_type") or ""}
     res = _brokers.place_order(bname, _broker_row_plain(brow), order, live=do_live)
     res["broker_name"] = bname
     exit_mode = "Live Trade" if (do_live and not res.get("fallback_reason")) else "Mock Trade"
+    if do_live:
+        if exit_mode == "Live Trade":
+            print("[LIVE EXIT OK] user=%s %s %g %s broker=%s order=%s reason=%s" % (
+                pos["username"], exit_side, qty, trading_sym, bname, res.get("order_id") or "-", reason), flush=True)
+        else:
+            why = res.get("fallback_reason") or res.get("message") or "unknown error"
+            print("[LIVE EXIT REJECTED] user=%s %s %g %s broker=%s reason=%s" % (
+                pos["username"], exit_side, qty, trading_sym, bname, why), flush=True)
+            la = res.get("live_attempt") or {}
+            if la.get("raw") is not None:
+                try:
+                    print("  broker_response=%s" % json.dumps(la.get("raw"))[:1200], flush=True)
+                except Exception:
+                    print("  broker_response=%s" % str(la.get("raw"))[:1200], flush=True)
     notes.update({"exit_order": res.get("order_id"), "exit_mode": res.get("mode"), "exit_msg": res.get("message")})
     conn.execute("UPDATE positions SET status='CLOSED', exit_price=?, exit_time=?, pnl=?, exit_reason=?, execution_mode=?, last_price=?, last_pnl=?, notes=?, updated_at=? WHERE id=?",
                  (exit_px, now_str, pnl, reason, exit_mode, exit_px, pnl, json.dumps(notes), now_str, pos["id"]))
@@ -2641,7 +3196,6 @@ def _engine_cycle(force=False):
         except Exception:
             pass
         # ---- entries for active scripts ----
-        is_open = nse_market_open_now()
         live_exec = get_setting("engine_live_exec", "0") == "1"
         rows = conn.execute("""
             SELECT cs.id AS csid, cs.user_id, cs.active AS cs_active,
@@ -2652,7 +3206,10 @@ def _engine_cycle(force=False):
             JOIN scripts s ON s.id = cs.script_id
             JOIN users u ON u.id = cs.user_id
             LEFT JOIN groups g ON g.id = s.group_id
-            WHERE cs.active = 1 AND u.role = 'user' AND (s.trading = 1 OR s.task_status = 'Running')
+            -- Admin panel runs ALL strategies: every allotted active strategy script is traded
+            -- even if the bot is paused in Strategy Bot. Each client only receives trades for
+            -- strategies allotted to them (client_scripts) with their own Lot count.
+            WHERE cs.active = 1 AND u.role = 'user'
               AND u.service_end IS NOT NULL AND u.service_end >= ?
             ORDER BY (CASE WHEN lower(coalesce(json_extract(s.config,'$.trade_execution'),'')) LIKE 'live%' THEN 0 ELSE 1 END), cs.id
         """, (TODAY,)).fetchall()
@@ -2687,7 +3244,8 @@ def _engine_cycle(force=False):
                         rt_lim = int(panel["running_trade_limit"] if panel["running_trade_limit"] is not None else 1)
                     except Exception:
                         rt_lim = 1
-                    open_user = conn.execute("SELECT COUNT(*) AS n FROM positions WHERE username=? AND status='OPEN'", (sc["username"],)).fetchone()["n"]
+                    open_user = conn.execute("""SELECT COUNT(*) AS n FROM positions WHERE username=? AND status='OPEN'
+                                                AND COALESCE(json_extract(notes,'$.charting_bot'),0)=0""", (sc["username"],)).fetchone()["n"]
                     if rt_lim > 0 and open_user >= rt_lim:
                         summary["skipped"] += 1
                         continue
@@ -2695,7 +3253,8 @@ def _engine_cycle(force=False):
                         panel_tc = int(panel["trade_count"] if panel["trade_count"] is not None else (panel["trade_per_day"] or 5))
                     except Exception:
                         panel_tc = 5
-                    opened_user = conn.execute("SELECT COUNT(*) AS n FROM positions WHERE username=? AND substr(created_at,1,10)=?", (sc["username"], today)).fetchone()["n"]
+                    opened_user = conn.execute("""SELECT COUNT(*) AS n FROM positions WHERE username=? AND substr(created_at,1,10)=?
+                                                  AND COALESCE(json_extract(notes,'$.charting_bot'),0)=0""", (sc["username"], today)).fetchone()["n"]
                     if panel_tc > 0 and opened_user >= panel_tc:
                         summary["skipped"] += 1
                         continue
@@ -2705,12 +3264,14 @@ def _engine_cycle(force=False):
                 if cnt_today >= trade_count:
                     summary["skipped"] += 1
                     continue
-                entry_time = str(cfg.get("entry_time") or "09:15:00")
-                exit_time = str(cfg.get("exit_time") or "15:14:00")
+                _is_mcx_script = _is_mcx_symbol(sc["symbol"]) or str(sc["exchange"] or "").upper() == "MCX"
+                sc_open = commodity_market_open_now() if _is_mcx_script else nse_market_open_now()
+                entry_time = str(cfg.get("entry_time") or ("09:00:00" if _is_mcx_script else "09:15:00"))
+                exit_time = str(cfg.get("exit_time") or ("23:14:00" if _is_mcx_script else "15:14:00"))
                 in_window = (entry_time[:8] <= now_hm <= exit_time[:8])
-                if (not is_open) and not force:
+                if (not sc_open) and not force:
                     continue
-                if is_open and not in_window and not force:
+                if sc_open and not in_window and not force:
                     summary["skipped"] += 1
                     continue
                 intent = _engine_signal(sc, cfg, family, strategy_name, now, rnd)
@@ -2726,9 +3287,14 @@ def _engine_cycle(force=False):
                         side = "BUY"
                     lots = float(cfg.get("qty") or 1)
                     reason_txt = "FORCE"
-                # Strategy configs store lots (e.g. 2 lots). Convert to order quantity
-                # units once here: one position / one order with quantity = lots x lot size.
+                # Per-client Lot (Panel Track / Edit Client) is the exact number of lots
+                # punched for this client — strategy qty does not multiply it.
                 lots = max(1.0, min(lots, 100.0))
+                try:
+                    client_lot = _client_lot(conn, sc["username"])
+                except Exception:
+                    client_lot = 1
+                lots = max(1.0, min(float(client_lot), 100.0))
                 sym_u = str(sc["symbol"] or "NIFTY").upper().split()[0]
                 lot_size = float(TRADE_LOT_SIZES.get(sym_u, 1) or 1)
                 qty = lots * lot_size
@@ -2741,7 +3307,7 @@ def _engine_cycle(force=False):
                 else:
                     target_pts = target
                     sl_pts = sl
-                if is_open and in_window:
+                if sc_open and in_window:
                     exit_plan = "%s %s" % (today, exit_time[:8])
                 else:
                     exit_plan = (now + timedelta(seconds=30)).strftime("%Y-%m-%d %H:%M:%S")
@@ -2757,10 +3323,18 @@ def _engine_cycle(force=False):
                                     "Live Trade" if want_live else "Mock Trade", sc["group_name"] or sc["owner"] or "Engine",
                                     json.dumps(notes), entry_px, 0, now_str, now_str))
                 pid = cur.lastrowid
+                _eng_instr = str(cfg.get("instrument") or cfg.get("instrument_type") or "")
+                _eng_is_opt = "OPT" in _eng_instr.upper()
                 res = _engine_execute_order(conn, sc["username"], sc["symbol"] or "NIFTY", sc["exchange"] or "NFO", side, qty, entry_px,
                                             want_live, now_str, position_id=pid, strategy_name=strategy_name,
-                                            token=str(cfg.get("token") or ""), trading_symbol=str(cfg.get("trading_symbol") or sc["symbol"] or "NIFTY"))
-                notes.update({"entry_order": res.get("order_id"), "entry_mode": res.get("mode"), "entry_msg": res.get("message")})
+                                            token=str(cfg.get("token") or ""), trading_symbol=str(cfg.get("trading_symbol") or sc["symbol"] or "NIFTY"),
+                                            underlying=sc["symbol"] or "NIFTY",
+                                            instrument=_eng_instr,
+                                            expiry=str(cfg.get("expiry") or ""),
+                                            strike=cfg.get("strike", cfg.get("strike_price")) if _eng_is_opt else None,
+                                            option_type=str(cfg.get("option_type") or "") if _eng_is_opt else "")
+                notes.update({"entry_order": res.get("order_id"), "entry_mode": res.get("mode"), "entry_msg": res.get("message"),
+                              "entry_token": str(res.get("security_id") or "")})
                 conn.execute("UPDATE positions SET broker_order_id=?, broker_name=?, notes=? WHERE id=?",
                              (res.get("order_id") or "", res.get("broker_name") or "", json.dumps(notes), pid))
                 if res.get("mode") == "LIVE":
@@ -2790,7 +3364,7 @@ def _engine_worker_loop():
     while True:
         try:
             enabled = get_setting("engine_enabled", "1") == "1"
-            if enabled and nse_market_open_now():
+            if enabled and (nse_market_open_now() or commodity_market_open_now()):
                 _ENGINE_STATE["running"] = True
                 _engine_cycle(force=False)
                 _ENGINE_STATE["running"] = False
@@ -2931,8 +3505,8 @@ def build_ws_quotes_payload():
 # lots, segments, data source, strategy tags, entry spot & live marking
 # ============================================================================
 TRADE_SEGMENTS = ["NSE_Option", "BSE_Option", "MCX_Option", "MCX_Future", "NSE_Future", "BSE_Future", "Cash"]
-TRADE_LOT_SIZES = {"NIFTY": 65, "BANKNIFTY": 40, "FINNIFTY": 65, "MIDCPNIFTY": 120, "SENSEX": 20, "BANKEX": 30,
-                   "RELIANCE": 500, "HDFCBANK": 550, "TCS": 175, "INFY": 400, "ICICIBANK": 700, "SBIN": 1500,
+TRADE_LOT_SIZES = {"NIFTY": 65, "BANKNIFTY": 30, "FINNIFTY": 60, "MIDCPNIFTY": 120, "SENSEX": 20, "BANKEX": 30,
+                   "RELIANCE": 500, "HDFCBANK": 650, "TCS": 225, "INFY": 400, "ICICIBANK": 700, "SBIN": 750,
                    "CRUDEOIL": 100, "GOLD": 100, "SILVER": 30}
 TRADE_STRIKE_BASE = {"NIFTY": 25600, "BANKNIFTY": 63800, "FINNIFTY": 28200, "MIDCPNIFTY": 14500, "SENSEX": 81200,
                      "BANKEX": 59000, "RELIANCE": 1300, "HDFCBANK": 1750, "TCS": 4100, "INFY": 1850, "ICICIBANK": 1290,
@@ -2943,6 +3517,29 @@ TRADE_STRIKE_STEP = {"NIFTY": 50, "BANKNIFTY": 100, "FINNIFTY": 50, "MIDCPNIFTY"
 TRADE_LIVE_BASE = {"NIFTY": 25600.0, "BANKNIFTY": 63800.0, "FINNIFTY": 28200.0, "MIDCPNIFTY": 14500.0, "SENSEX": 81200.0,
                    "BANKEX": 59000.0, "RELIANCE": 1246.0, "HDFCBANK": 1740.0, "TCS": 4100.0, "INFY": 1850.0,
                    "ICICIBANK": 1290.0, "SBIN": 860.0, "CRUDEOIL": 6500.0, "GOLD": 73000.0, "SILVER": 92000.0}
+# MCX India commodity contract specs for the strategy engine (quote-unit quantities)
+_MCX_LOT_SIZES = {
+    "GOLD": 100, "GOLDM": 10, "GOLDPETAL": 1, "GOLDGUINEA": 1,
+    "SILVER": 30, "SILVERM": 5, "SILVERMIC": 1,
+    "CRUDEOIL": 100, "CRUDEOILM": 10, "NATURALGAS": 1250, "NATGASMINI": 250, "ELECDMBL": 50,
+    "COPPER": 2500, "ALUMINIUM": 5000, "ALUMINI": 1000, "ZINC": 5000, "ZINCMINI": 1000,
+    "LEAD": 5000, "LEADMINI": 1000, "NICKEL": 1500, "MENTHAOIL": 360,
+}
+_MCX_STRIKE_STEP = {
+    "GOLD": 500, "GOLDM": 500, "GOLDPETAL": 50, "GOLDGUINEA": 500,
+    "SILVER": 1000, "SILVERM": 1000, "SILVERMIC": 1000,
+    "CRUDEOIL": 50, "CRUDEOILM": 50, "NATURALGAS": 5, "NATGASMINI": 5, "ELECDMBL": 50,
+    "COPPER": 5, "ALUMINIUM": 5, "ALUMINI": 5, "ZINC": 5, "ZINCMINI": 5,
+    "LEAD": 2, "LEADMINI": 2, "NICKEL": 10, "MENTHAOIL": 10,
+}
+TRADE_LOT_SIZES.update(_MCX_LOT_SIZES)
+TRADE_STRIKE_STEP.update(_MCX_STRIKE_STEP)
+for _mc_cfg in COMMODITY_SYMBOLS:
+    _mc_code = _mc_cfg["mcx"]
+    TRADE_LIVE_BASE[_mc_code] = float(_mc_cfg["base"])
+    _step = float(_MCX_STRIKE_STEP.get(_mc_code, 5) or 5)
+    _base_px = float(_mc_cfg["base"])
+    TRADE_STRIKE_BASE[_mc_code] = round(round(_base_px / _step) * _step, 2)
 TRADE_TAGS = list(DEFAULT_STRATEGY_TAGS)
 
 
@@ -2951,7 +3548,7 @@ def _trade_expiry_tag(dt_str, underlying=None):
         d = datetime.strptime(str(dt_str or TODAY)[:10], "%Y-%m-%d").date()
     except Exception:
         d = datetime.strptime(TODAY, "%Y-%m-%d").date()
-    target_wd = 3 if underlying in ("CRUDEOIL", "GOLD", "SILVER") else 1  # MCX Thu / NSE-BSE Tue
+    target_wd = 3 if _is_mcx_symbol(underlying) else 1  # MCX Thu / NSE-BSE Tue
     d2 = d + timedelta(days=(target_wd - d.weekday()) % 7)
     return d2.strftime("%d%b%y").upper()
 
@@ -3167,11 +3764,21 @@ def engine_trade_meta(pos, notes, entry_px, qty):
         except Exception:
             tag_exp = re.sub(r"[^A-Za-z0-9]", "", exp.upper())[:7] or _trade_expiry_tag(et, und)
         contract = "%s%s%s%d" % (und, tag_exp, "C" if opt == "CE" else "P", int(round(strike)))
-        seg = "BSE_Option" if und in ("SENSEX", "BANKEX") else ("MCX_Option" if und in ("CRUDEOIL", "GOLD", "SILVER") else "NSE_Option")
+        seg = "BSE_Option" if und in ("SENSEX", "BANKEX") else ("MCX_Option" if _is_mcx_symbol(und) else "NSE_Option")
         return {"contract_symbol": contract, "lots": float(qty), "lot_size": float(notes.get("lot_size") or 1),
                 "segment": seg, "index_name": und, "data_source": "Option Chain", "strategy_tag": "Option Flow",
                 "entry_spot": float(notes.get("entry_spot") or 0) or _trade_live_spot(und)}
     if fam in ("Option Strategy", "Backtest"):
+        _mc = _mcx_code(sym)
+        if _mc:
+            step = float(TRADE_STRIKE_STEP.get(_mc, 5) or 5)
+            base = float(TRADE_STRIKE_BASE.get(_mc, TRADE_LIVE_BASE.get(_mc, 1000.0)))
+            strike = max(step, round((base + ((tid % 5) - 2) * step) / step) * step)
+            opt = "CE" if ttype == "BUY" else "PE"
+            contract = _make_contract_symbol(_mc, et, opt_type=opt, strike=strike)
+            return {"contract_symbol": contract, "lots": float(qty), "lot_size": float(TRADE_LOT_SIZES.get(_mc, 1)),
+                    "segment": "MCX_Option", "index_name": _mc, "data_source": "MCX Option Chain", "strategy_tag": tag,
+                    "entry_spot": float(notes.get("entry_spot") or 0) or _trade_live_spot(_mc)}
         und = sym if sym in TRADE_LOT_SIZES else "NIFTY"
         if und not in ("NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX", "BANKEX", "RELIANCE", "HDFCBANK"):
             und = "NIFTY"
@@ -3183,25 +3790,34 @@ def engine_trade_meta(pos, notes, entry_px, qty):
         return {"contract_symbol": contract, "lots": float(qty), "lot_size": float(TRADE_LOT_SIZES[und]), "segment": seg,
                 "index_name": und, "data_source": "Option Chain", "strategy_tag": tag,
                 "entry_spot": float(notes.get("entry_spot") or 0) or _trade_live_spot(und)}
-    und = sym if sym in TRADE_LOT_SIZES else ("RELIANCE" if sym == "RELIANCE" else "NIFTY")
-    if und in ("SENSEX", "BANKEX"):
+    _mc = _mcx_code(sym)
+    und = _mc if _mc else (sym if sym in TRADE_LOT_SIZES else ("RELIANCE" if sym == "RELIANCE" else "NIFTY"))
+    if _mc:
+        seg, contract = "MCX_Future", _make_contract_symbol(und, et, future=True)
+        lot_size, esp = TRADE_LOT_SIZES[und], TRADE_LIVE_BASE[und] * (1 + 0.003 * ((tid % 5) - 2) / 2.0)
+    elif und in ("SENSEX", "BANKEX"):
         seg, contract = "BSE_Future", _make_contract_symbol(und, et, future=True)
         lot_size, esp = TRADE_LOT_SIZES[und], TRADE_LIVE_BASE[und] * (1 + 0.003 * ((tid % 5) - 2) / 2.0)
     elif und in ("NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY"):
         seg, contract = "NSE_Future", _make_contract_symbol(und, et, future=True)
         lot_size, esp = TRADE_LOT_SIZES[und], TRADE_STRIKE_BASE[und] + ((tid % 7) - 3) * TRADE_STRIKE_STEP[und] * 0.4
-    elif und in ("CRUDEOIL", "GOLD", "SILVER"):
-        seg, contract = "MCX_Future", _make_contract_symbol(und, et, future=True)
-        lot_size, esp = TRADE_LOT_SIZES[und], TRADE_LIVE_BASE[und] * (1 + 0.003 * ((tid % 5) - 2) / 2.0)
     else:
         seg, contract = "Cash", _make_contract_symbol(und, et, cash=True)
         lot_size, esp = 1, TRADE_LIVE_BASE.get(und, entry_px) * (1 + 0.003 * ((tid % 5) - 2) / 2.0)
     return {"contract_symbol": contract, "lots": float(qty), "lot_size": float(lot_size), "segment": seg, "index_name": und,
-            "data_source": "MT4", "strategy_tag": tag, "entry_spot": round(esp, 2)}
+            "data_source": "MCX" if _mc else "MT4", "strategy_tag": tag, "entry_spot": round(esp, 2)}
 
 
 def _trade_live_spot(underlying):
     und = str(underlying or "NIFTY").upper()
+    _mc = _mcx_code(und)
+    if _mc:
+        try:
+            px, _live = _mcx_live_price(_mc)
+            if px:
+                return float(px)
+        except Exception:
+            pass
     if und in ("NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY"):
         try:
             sp, _live = _engine_spot(und)
@@ -3481,7 +4097,7 @@ def generate_charting_feed(conn):
         pass
 
 
-def _signal_to_trade_values(d, rng, force_date=None):
+def _signal_to_trade_values(d, rng, force_date=None, client_lot=1):
     """Compute a closed trade payload from a signal row (for auto-execution)."""
     sym = str(d.get("index_name") or d.get("tsymbol") or "NIFTY").upper().split()[0]
     if sym not in TRADE_LOT_SIZES:
@@ -3522,6 +4138,10 @@ def _signal_to_trade_values(d, rng, force_date=None):
         lot_size_o = float(lot_size); lots = float(d.get("lots") or lot_size) or float(lot_size)
         entry_price = float(d.get("entry_price") or entry_spot) or entry_spot
         contract = contract or _make_contract_symbol(sym, entry_time, future=True)
+    try:
+        lots = float(lots) * max(1, int(round(float(client_lot or 1))))
+    except Exception:
+        pass
     ttype = str(d.get("ttype") or "BUY").upper()
     if ttype not in ("BUY", "SELL"):
         ttype = "BUY"
@@ -3578,7 +4198,8 @@ def create_trade_for_signal(conn, signal_id, rng=None, force_date=None):
         return None
     d = row_dict(r)
     rng = rng or random.Random(int(signal_id) * 7919 + 17)
-    trade, upd = _signal_to_trade_values(d, rng, force_date=force_date)
+    trade, upd = _signal_to_trade_values(d, rng, force_date=force_date,
+                                         client_lot=_client_lot(conn, d.get("username")))
     conn.execute("INSERT INTO trades (%s) VALUES (%s)" % (", ".join(TRADE_INSERT_COLS), ",".join("?" for _ in TRADE_INSERT_COLS)),
                  [trade.get(c) for c in TRADE_INSERT_COLS])
     tid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
@@ -3596,7 +4217,7 @@ def generate_charting_from_pending(conn, count=25):
     for r in rows:
         d = row_dict(r)
         try:
-            trade, upd = _signal_to_trade_values(d, rng)
+            trade, upd = _signal_to_trade_values(d, rng, client_lot=_client_lot(conn, d.get("username")))
             conn.execute("INSERT INTO trades (%s) VALUES (%s)" % (", ".join(TRADE_INSERT_COLS), ",".join("?" for _ in TRADE_INSERT_COLS)),
                          [trade.get(c) for c in TRADE_INSERT_COLS])
             tid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
@@ -3682,11 +4303,12 @@ def _charting_tag_options(conn, username):
 def _charting_defaults(conn, username, segment):
     meta = CHARTING_SEGMENTS[segment]
     tags = _charting_tag_options(conn, username)
+    clot = _client_lot(conn, username)
     return {
         "Username": username, "Segment": segment, "Exchange": meta["exchange"], "Instrument": meta["instruments"][0],
         "Status": "Off", "TradeStatus": "Off", "AdminStatus": "On", "ASStatus": "On",
         "TradeCount": int(meta["default_trade_count"]), "RunningTrade": 2, "MaxProfit": 0, "MaxLoss": 0,
-        "Quantity": 1, "Lot": 1, "Fund": 0, "ExitDay": "Intraday",
+        "Quantity": clot, "Lot": clot, "Fund": 0, "ExitDay": "Intraday",
         "Strategytag": tags, "StrategyTag": tags, "symbols": [], "Symbols": [],
         "symbolLots": {}, "SymbolLots": [], "saved": False, "updated_at": "",
     }
@@ -3740,6 +4362,88 @@ def charting_trade_meta(pos, notes, entry_px, qty):
             "index_name": und, "data_source": str(notes.get("data_source") or "Option Chain"),
             "strategy_tag": str(notes.get("tag") or TRADE_TAGS[0]),
             "entry_spot": float(notes.get("entry_spot") or 0) or _trade_live_spot(und)}
+
+
+def open_position_trade_row(posd, notes=None):
+    """Shape an OPEN position like a Trade History row (used for the user's Exit button view)."""
+    if notes is None:
+        try:
+            notes = json.loads(posd.get("notes") or "{}")
+        except Exception:
+            notes = {}
+    family_raw = str(posd.get("strategy_family") or "")
+    trade_family = "Option Strategy" if family_raw == "Manual Option" else family_raw
+    entry_px = float(posd.get("entry_price") or 0)
+    qty = float(posd.get("qty") or 0)
+    try:
+        if notes.get("charting_bot"):
+            meta = charting_trade_meta(posd, notes, entry_px, qty)
+        else:
+            meta = engine_trade_meta(posd, notes, entry_px, qty)
+    except Exception:
+        meta = {}
+    contract = str(meta.get("contract_symbol") or notes.get("contract") or "")
+    if not contract:
+        try:
+            meta = dict(meta)
+            meta.update(derive_trade_contract(posd) or {})
+            contract = str(meta.get("contract_symbol") or "")
+        except Exception:
+            pass
+    sym0 = str(posd.get("symbol") or "NIFTY").upper().split()[0]
+    seg = str(meta.get("segment") or ("BSE_Option" if sym0 in ("SENSEX", "BANKEX") else "NSE_Option"))
+    und = str(meta.get("index_name") or notes.get("underlying") or sym0)
+    try:
+        lot_size = float(meta.get("lot_size") or notes.get("lot_size") or 1) or 1.0
+    except Exception:
+        lot_size = 1.0
+    units = qty or float(notes.get("units") or 0) or float(meta.get("lots") or 0)
+    mode_exec = str(posd.get("execution_mode") or "Mock Trade")
+    return {
+        "id": "pos-" + str(posd.get("id")),
+        "username": posd.get("username"),
+        "strategy_family": trade_family,
+        "strategy_name": posd.get("strategy_name") or "",
+        "symbol": und,
+        "token": str(notes.get("entry_token") or ""),
+        "exchange": posd.get("exchange") or _trade_exchange_for(seg, und),
+        "trade_type": posd.get("trade_type") or "BUY",
+        "entry_time": posd.get("entry_time") or posd.get("created_at") or "",
+        "entry_price": entry_px,
+        "exit_time": "",
+        "exit_price": None,
+        "quantity": units,
+        "lots": units,
+        "lot_size": lot_size,
+        "pnl": 0.0,
+        "target": posd.get("target"),
+        "sl": posd.get("sl"),
+        "exit_reason": "",
+        "execution_mode": mode_exec,
+        "group_name": posd.get("group_name") or "",
+        "created_at": posd.get("created_at") or posd.get("entry_time") or "",
+        "is_test": 0,
+        "contract_symbol": contract,
+        "segment": seg,
+        "index_name": und,
+        "data_source": str(meta.get("data_source") or notes.get("data_source") or "Option Chain"),
+        "strategy_tag": str(meta.get("strategy_tag") or notes.get("tag") or "Admin Signal"),
+        "entry_spot": float(meta.get("entry_spot") or notes.get("entry_spot") or 0),
+        "signal_id": notes.get("signal_id"),
+        "_is_open_position": True,
+        "_position_id": posd.get("id"),
+    }
+
+
+def is_commodity_trade_row(d):
+    """True for MCX commodity trades / positions (used to split Commodity Trade History)."""
+    seg = str(d.get("segment") or "").upper()
+    if seg.startswith("MCX"):
+        return True
+    for key in ("index_name", "symbol", "underlying"):
+        if _mcx_code(d.get(key)):
+            return True
+    return False
 
 
 def _charting_current_spot(und, entry_spot):
@@ -3891,7 +4595,7 @@ def _charting_open_position(conn, urow, cfg, now, rnd):
     prem = max(12.0, entry_spot * 0.0033 + otm_steps * step * rnd.uniform(0.06, 0.16) + rnd.uniform(3, 22))
     entry_px = round(prem, 2)
     side = "BUY" if rnd.random() < 0.56 else "SELL"
-    lots_setting = max(1, int(round(float(cfg["lots"] or 1))))
+    lots_setting = _client_lot(conn, uname)
     qty = lots_setting * lot_size
     try:
         tags = json.loads(cfg["strategy_tags"] or "[]")
@@ -3910,8 +4614,19 @@ def _charting_open_position(conn, urow, cfg, now, rnd):
     except Exception:
         expiry_iso = now.strftime("%Y-%m-%d")
     exit_day = str(cfg["exit_day"] or "Intraday")
-    hold_sec = rnd.randint(18, 32) if exit_day != "Delivery" else rnd.randint(120, 180)
-    exit_plan = (now + timedelta(seconds=hold_sec)).strftime("%Y-%m-%d %H:%M:%S")
+    # Time-based square-off (removed the old random 18-32s intraday / 120-180s delivery holds):
+    #  - Intraday: hold until market close (15:30 IST) on the entry day (target/SL can exit earlier)
+    #  - Delivery: hold until the contract expiry day's market close (15:30 IST)
+    if exit_day.strip().lower() == "delivery":
+        try:
+            exit_dt = datetime.strptime(str(expiry_iso)[:10], "%Y-%m-%d").replace(hour=15, minute=30, second=0, microsecond=0)
+        except Exception:
+            exit_dt = now.replace(hour=15, minute=30, second=0, microsecond=0)
+    else:
+        exit_dt = now.replace(hour=15, minute=30, second=0, microsecond=0)
+    if exit_dt <= now:
+        exit_dt = exit_dt + timedelta(days=1)
+    exit_plan = exit_dt.strftime("%Y-%m-%d %H:%M:%S")
     target_pts = round(max(0.5, entry_px * 0.05), 2)
     sl_pts = round(max(0.5, entry_px * 0.04), 2)
     now_str = now.strftime("%Y-%m-%d %H:%M:%S")
@@ -3942,8 +4657,10 @@ def _charting_open_position(conn, urow, cfg, now, rnd):
     want_live = bool(get_setting("engine_live_exec", "0") == "1" and _live_trading_active(urow, now)
                      and (urow["account_type"] or "live") != "demo")
     res = _engine_execute_order(conn, uname, und, exchange, side, qty, entry_px, want_live, now_str,
-                                position_id=pid, strategy_name="ChartingPattern", token="", trading_symbol=contract)
-    notes.update({"entry_order": res.get("order_id"), "entry_mode": res.get("mode"), "entry_msg": res.get("message")})
+                                position_id=pid, strategy_name="ChartingPattern", token="", trading_symbol=contract,
+                                underlying=und, instrument=instrument, expiry=expiry_iso, strike=strike, option_type=opt)
+    notes.update({"entry_order": res.get("order_id"), "entry_mode": res.get("mode"), "entry_msg": res.get("message"),
+                  "entry_token": str(res.get("security_id") or "")})
     mode_exec = "Live Trade" if res.get("mode") == "LIVE" else "Mock Trade"
     conn.execute("UPDATE positions SET broker_order_id=?, broker_name=?, execution_mode=?, notes=? WHERE id=?",
                  (res.get("order_id") or "", res.get("broker_name") or "", mode_exec, json.dumps(notes), pid))
@@ -3991,6 +4708,10 @@ def _charting_bot_cycle(only_username=None):
                         sinfo["note"] = txt
                         uinfo["note"] = txt
 
+                    if not nse_market_open_now():
+                        _note("NSE market closed — no new entries")
+                        summary["skipped"] += 1
+                        continue
                     if not _live_trading_active(urow, now):
                         _note("Live Trading OFF — turn ON daily from the top-bar toggle")
                         summary["skipped"] += 1
@@ -4195,20 +4916,6 @@ def hash_all_plaintext_passwords(conn):
         return 0
 
 
-def clean_ip(value):
-    """Return a normalised valid IPv4/IPv6 address, or '' when invalid/empty."""
-    try:
-        s = str(value or "").strip()
-        if not s:
-            return ""
-        ip = ipaddress.ip_address(s)
-        if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
-            ip = ip.ipv4_mapped
-        return str(ip)
-    except Exception:
-        return ""
-
-
 def _session_ttl_hours():
     try:
         return max(1.0, float(get_setting("session_ttl_hours", "24") or 24))
@@ -4292,35 +4999,6 @@ def fmt_money_safe(v):
         return "Rs 0.00"
 
 
-def log_script_action(conn, username, script_id, action, detail=""):
-    try:
-        strategy = ""; symbol = ""
-        if script_id:
-            s = conn.execute("SELECT strategy, symbol FROM scripts WHERE id=?", (script_id,)).fetchone()
-            if s:
-                strategy, symbol = s["strategy"], s["symbol"]
-        conn.execute("INSERT INTO user_script_logs (username, script_id, strategy, symbol, action, detail, created_at) VALUES (?,?,?,?,?,?,?)",
-                     (username, script_id, strategy, symbol, str(action)[:40], str(detail)[:300], _ist_now_s(0)))
-    except Exception:
-        pass
-
-
-def backfill_user_script_logs(conn):
-    try:
-        if conn.execute("SELECT COUNT(*) FROM user_script_logs").fetchone()[0] > 0:
-            return
-        rows = conn.execute("""SELECT cs.id AS csid, cs.allotted_at, u.username, cs.script_id, s.strategy, s.symbol, cs.active
-                               FROM client_scripts cs JOIN users u ON u.id=cs.user_id JOIN scripts s ON s.id=cs.script_id ORDER BY cs.id""").fetchall()
-        for r in rows:
-            conn.execute("INSERT INTO user_script_logs (username, script_id, strategy, symbol, action, detail, created_at) VALUES (?,?,?,?,?,?,?)",
-                         (r["username"], r["script_id"], r["strategy"], r["symbol"], "Allotted",
-                          "Script allotted to client" + (" (active)" if r["active"] else " (paused)"), r["allotted_at"] or _ist_now_s(0)))
-        if rows:
-            conn.commit()
-    except Exception:
-        pass
-
-
 # ============================================================================
 # Platform features (SuperAdmin, real option chain, analytics, reconciliation,
 # Q&A/bugs, advanced panels, themes/branding, reports, SMTP, exports)
@@ -4352,15 +5030,15 @@ PERM_MODULES = [
 OC_SYMBOLS = {
     "NIFTY": {"type": "Indices", "label": "NIFTY 50", "lot": 65, "step": 50, "nse": True, "index_name": "NIFTY 50"},
     "BANKNIFTY": {"type": "Indices", "label": "NIFTY BANK", "lot": 30, "step": 100, "nse": True, "index_name": "NIFTY BANK"},
-    "FINNIFTY": {"type": "Indices", "label": "NIFTY FIN SERVICE", "lot": 65, "step": 50, "nse": True, "index_name": "NIFTY FINANCIAL SERVICES"},
+    "FINNIFTY": {"type": "Indices", "label": "NIFTY FIN SERVICE", "lot": 60, "step": 50, "nse": True, "index_name": "NIFTY FINANCIAL SERVICES"},
     "MIDCPNIFTY": {"type": "Indices", "label": "NIFTY MIDCAP SELECT", "lot": 120, "step": 25, "nse": True, "index_name": "NIFTY MIDCAP SELECT"},
     "SENSEX": {"type": "Indices", "label": "BSE SENSEX", "lot": 20, "step": 100, "nse": False},
     "RELIANCE": {"type": "Equity", "label": "RELIANCE", "lot": 500, "step": 10, "nse": True},
-    "HDFCBANK": {"type": "Equity", "label": "HDFCBANK", "lot": 550, "step": 20, "nse": True},
-    "TCS": {"type": "Equity", "label": "TCS", "lot": 175, "step": 50, "nse": True},
+    "HDFCBANK": {"type": "Equity", "label": "HDFCBANK", "lot": 650, "step": 20, "nse": True},
+    "TCS": {"type": "Equity", "label": "TCS", "lot": 225, "step": 50, "nse": True},
     "INFY": {"type": "Equity", "label": "INFY", "lot": 400, "step": 20, "nse": True},
     "ICICIBANK": {"type": "Equity", "label": "ICICIBANK", "lot": 700, "step": 20, "nse": True},
-    "SBIN": {"type": "Equity", "label": "SBIN", "lot": 1500, "step": 10, "nse": True},
+    "SBIN": {"type": "Equity", "label": "SBIN", "lot": 750, "step": 10, "nse": True},
 }
 _OC_SESSION = {"opener": None, "ts": 0.0}
 _OC_CACHE = {}
@@ -4368,6 +5046,9 @@ _OC_META_CACHE = {}
 _OC_LAST_QUOTES = {}
 _OC_QUOTE_REFRESH = {}
 _OC_LOCK = _threading.Lock()
+_TRADE_LTP_NEEDED = {}
+_TRADE_LTP_LAST_TRY = {}
+_TRADE_LTP_WAKE = _threading.Event()
 
 
 def set_setting(key, value):
@@ -4528,8 +5209,8 @@ def _oc_fetch_nse(sym, expiry=None):
             lo = max(0, hi - 13)
             sel = rows[lo:hi]
             now2 = _time.time()
-            for r in sel:
-                r["atm"] = abs(r["strike"] - round(underlying / meta["step"]) * meta["step"]) < 1e-6
+            for r in rows:
+                r["atm"] = abs(r["strike"] - atm) < 1e-6
                 r["ce"]["itm"] = r["strike"] < underlying
                 r["pe"]["itm"] = r["strike"] > underlying
                 for opt in ("ce", "pe"):
@@ -4637,6 +5318,86 @@ def _oc_find_strike(payload, strike):
         if abs(float(s.get("strike", 0)) - k) < 1e-6:
             return s
     return None
+
+
+_TRADE_CONTRACT_RE = re.compile(r"^([A-Z]+)(\d{2}[A-Z]{3}\d{2})([CP])(\d+(?:\.\d+)?)$")
+
+
+def _parse_nse_option_contract(contract):
+    """Parse e.g. NIFTY29DEC26C25300 -> ('NIFTY', '29-Dec-2026', 25300.0, 'CE') for NSE-supported symbols."""
+    m = _TRADE_CONTRACT_RE.match(str(contract or "").upper())
+    if not m:
+        return None
+    sym, exp_tag, opt, strike = m.group(1), m.group(2), m.group(3), float(m.group(4))
+    if sym not in OC_SYMBOLS or not OC_SYMBOLS[sym].get("nse"):
+        return None
+    try:
+        exp = datetime.strptime(exp_tag, "%d%b%y").strftime("%d-%b-%Y")
+    except Exception:
+        return None
+    return sym, exp, strike, ("CE" if opt == "C" else "PE")
+
+
+def _trade_option_quote(d):
+    """Real NSE option LTP for a trade's option contract (None when unavailable yet/unsupported)."""
+    parsed = _parse_nse_option_contract(d.get("contract_symbol"))
+    if not parsed:
+        return None
+    sym, exp, strike, opt = parsed
+    key = (sym, exp)
+    _TRADE_LTP_NEEDED[key] = _time.time()
+    _TRADE_LTP_WAKE.set()
+    q = _OC_LAST_QUOTES.get((sym, exp, strike, opt))
+    if q and q.get("ltp") is not None and float(q["ltp"]) > 0:
+        return round(float(q["ltp"]), 2)
+    return None
+
+
+def _option_contract_live_ltp(contract, sync=False):
+    """Real NSE LTP for a contract symbol. sync=True fetches synchronously (used on exit clicks)."""
+    parsed = _parse_nse_option_contract(contract)
+    if not parsed:
+        return None
+    sym, exp, strike, opt = parsed
+    key = (sym, exp, strike, opt)
+    now = _time.time()
+    q = _OC_LAST_QUOTES.get(key)
+    fresh = bool(q and q.get("ltp") is not None and float(q["ltp"]) > 0)
+    if fresh and (not sync or now - float(q.get("ts") or 0) <= 6):
+        return round(float(q["ltp"]), 2)
+    if sync:
+        _TRADE_LTP_NEEDED[(sym, exp)] = now
+        try:
+            _oc_fetch_nse(sym, exp)
+        except Exception:
+            pass
+        q = _OC_LAST_QUOTES.get(key)
+        if q and q.get("ltp") is not None and float(q["ltp"]) > 0:
+            return round(float(q["ltp"]), 2)
+    return round(float(q["ltp"]), 2) if fresh else None
+
+
+def _trade_ltp_loop():
+    """Background refresh of real NSE option LTPs for option contracts appearing in Trade History."""
+    while True:
+        try:
+            _TRADE_LTP_WAKE.wait(timeout=6)
+            _TRADE_LTP_WAKE.clear()
+            now = _time.time()
+            for key in list(_TRADE_LTP_NEEDED.keys()):
+                if now - _TRADE_LTP_NEEDED.get(key, 0) > 300:
+                    _TRADE_LTP_NEEDED.pop(key, None)
+                    continue
+                if now - _TRADE_LTP_LAST_TRY.get(key, 0) < 8:
+                    continue
+                _TRADE_LTP_LAST_TRY[key] = now
+                sym, exp = key
+                try:
+                    _oc_fetch_nse(sym, exp)
+                except Exception:
+                    pass
+        except Exception:
+            _time.sleep(1)
 
 
 def _manual_option_ltp(notes, entry_px):
@@ -5148,6 +5909,8 @@ class Handler(BaseHTTPRequestHandler):
 
         # live NSE market indices (all roles)
         if key == ("GET", "/livemarket"): return self.api_livemarket(user)
+        # live commodity market (all roles)
+        if key == ("GET", "/commoditymarket"): return self.api_commoditymarket(user)
 
         # dashboard / common
         if key == ("GET", "/admindashboardData"): return self.api_admin_dashboard(user)
@@ -5257,22 +6020,15 @@ class Handler(BaseHTTPRequestHandler):
         if key == ("GET", "/strategy-today"): return self.api_strategy_today(query, user)
         if key == ("GET", "/strategy-today/trades"): return self.api_strategy_today_trades(query, user)
         if key == ("POST", "/strategy-today/test"): return self.api_strategy_today_test(body, user)
+        if key == ("GET", "/strategy-win-rate"): return self.api_strategy_win_rate(query, user)
+        if key == ("GET", "/strategy-win-rate/trades"): return self.api_strategy_win_rate_trades(query, user)
 
-        # account pages / profile / password / reports / funds
+        # account pages / profile / password / reports
         if key == ("GET", "/profile"): return self.api_profile_get(user, query)
         if key in (("PUT", "/profile"), ("POST", "/profile")): return self.api_profile_update(body, user)
         if key == ("POST", "/change-password"): return self.api_change_password(body, user)
-        if key == ("GET", "/account/service-report"): return self.api_account_service_report(user)
-        if key == ("GET", "/account/script-logs"): return self.api_account_script_logs(query, user)
-        if key == ("GET", "/account/transaction-requests"): return self.api_account_tx_requests(query, user)
-        if key == ("POST", "/account/transaction-requests"): return self.api_account_tx_request_create(body, user)
         if key == ("GET", "/account/transaction-requests/all"): return self.api_tx_requests_all(query, user)
         if key in (("PUT", "/transaction-requests/review"), ("POST", "/transaction-requests/review")): return self.api_tx_request_review(body, user)
-        if key == ("GET", "/account/funds"): return self.api_account_funds(user)
-        if key == ("GET", "/account/copy-trading"): return self.api_account_copy_trading(user)
-        if key == ("POST", "/account/copy-trading"): return self.api_account_copy_trading_save(body, user)
-        if key == ("GET", "/account/master"): return self.api_account_master_get(user)
-        if key in (("PUT", "/account/master"), ("POST", "/account/master")): return self.api_account_master_save(body, user)
 
         # superadmin panel
         if key == ("GET", "/superadmin/overview"): return self.api_sa_overview(user)
@@ -5398,13 +6154,13 @@ class Handler(BaseHTTPRequestHandler):
     def api_login(self, body):
         username = str(body.get("Username") or body.get("username") or "").strip()
         password = str(body.get("password") or body.get("Password") or "")
-        ip = self._login_ip(body)
+        ip = self._client_ip()
         try:
             max_attempts = max(1, int(float(get_setting("login_max_attempts", "5") or 5)))
             lock_sec = max(30, int(float(get_setting("login_lockout_seconds", "900") or 900)))
         except Exception:
             max_attempts, lock_sec = 5, 900
-        rl_key = "login:%s:%s" % (self._client_ip(), username.lower()[:48])
+        rl_key = "login:%s:%s" % (ip, username.lower()[:48])
         cnt, retry = rate_limit_count(rl_key, lock_sec)
         if cnt >= max_attempts:
             return self._send(429, {"Status": False, "status": False, "retry_after": retry,
@@ -5422,16 +6178,13 @@ class Handler(BaseHTTPRequestHandler):
         rate_limit_reset(rl_key)
         # single active session, server-side expiry (sliding TTL)
         token, exp_s = create_session(conn, u["id"], ip)
-        if ip:
-            # Remember the IP the user actually logged in from (Client IP page + profile).
-            conn.execute("UPDATE users SET ip_address=? WHERE id=?", (ip, u["id"]))
-        conn.execute("INSERT INTO activity_logs (user, role, action, created_at, ip) VALUES (?,?,?,?,?)",
+        conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
                      (u["name"] or u["username"], u["role"].capitalize(), "Login",
-                      datetime(2026, 12, 17, 12, 0, 0).strftime("%Y-%m-%d %H:%M:%S"), ip))
+                      datetime(2026, 12, 17, 12, 0, 0).strftime("%Y-%m-%d %H:%M:%S")))
         conn.commit()
         conn.close()
         d = user_public_full(u)
-        out = {"Status": True, "status": True, "token": token, "user": d, "ip": ip,
+        out = {"Status": True, "status": True, "token": token, "user": d,
                "service_end_date": u["service_end"], "subscription_active": d["subscription_active"],
                "subscription_required": d["subscription_required"], "session_expires_at": exp_s}
         return self._send(200, out)
@@ -5450,9 +6203,9 @@ class Handler(BaseHTTPRequestHandler):
             conn = db()
             conn.execute("DELETE FROM sessions WHERE token=?", (token,))
             if user:
-                conn.execute("INSERT INTO activity_logs (user, role, action, created_at, ip) VALUES (?,?,?,?,?)",
+                conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
                              (user["name"] or user["username"], user["role"].capitalize(), "Logout",
-                              datetime(2026, 12, 17, 12, 0, 0).strftime("%Y-%m-%d %H:%M:%S"), self._client_ip()))
+                              datetime(2026, 12, 17, 12, 0, 0).strftime("%Y-%m-%d %H:%M:%S")))
             conn.commit()
             conn.close()
         return self._send(200, {"Status": True})
@@ -5469,6 +6222,9 @@ class Handler(BaseHTTPRequestHandler):
         if payload:
             return self._send(200, payload)
         return self._send(200, simulated_live_payload())
+
+    def api_commoditymarket(self, user):
+        return self._send(200, build_commodity_market_payload())
 
     # ========================================================================
     # Dashboards
@@ -5499,7 +6255,7 @@ class Handler(BaseHTTPRequestHandler):
                 # 90-day plans count as 3 cycles for a bigger number
                 revenue += p["price"] * max(1, round(p["duration_days"] / 30)) if p["duration_days"] >= 90 else p["price"]
         activity = [row_dict(a) for a in conn.execute("SELECT user, role, action, created_at FROM activity_logs ORDER BY id DESC LIMIT 12").fetchall()]
-        trades_count = conn.execute("SELECT COUNT(*) c FROM trades").fetchone()["c"]
+        trades_count = conn.execute("SELECT COUNT(*) c FROM trades WHERE COALESCE(is_test,0)=0").fetchone()["c"]
         conn.close()
         return self._send(200, {
             "Status": True, "accounts": acct, "total_clients": len(rows),
@@ -5510,7 +6266,7 @@ class Handler(BaseHTTPRequestHandler):
         frm = normalize_date(body.get("From_date", "")) or "2026-12-01"
         to = normalize_date(body.get("To_date", "")) or "2026-12-17"
         conn = db()
-        rows = conn.execute("SELECT * FROM trades").fetchall()
+        rows = conn.execute("SELECT * FROM trades WHERE COALESCE(is_test,0)=0").fetchall()
         conn.close()
         # restrict subadmin to own clients
         if user["role"] == "subadmin":
@@ -5543,7 +6299,7 @@ class Handler(BaseHTTPRequestHandler):
         conn = db()
         clients = conn.execute("SELECT * FROM users WHERE role='user' AND subadmin_id=?", (user["id"],)).fetchall()
         names = {c["username"] for c in clients}
-        trades = [t for t in conn.execute("SELECT * FROM trades").fetchall() if t["username"] in names]
+        trades = [t for t in conn.execute("SELECT * FROM trades WHERE COALESCE(is_test,0)=0").fetchall() if t["username"] in names]
         active = sum(1 for c in clients if effective_client_status(c) == "active")
         pnl = round(sum(t["pnl"] or 0 for t in trades), 2)
         conn.close()
@@ -5558,15 +6314,17 @@ class Handler(BaseHTTPRequestHandler):
         conn = db()
         plan = conn.execute("SELECT * FROM plans WHERE id=?", (user["plan_id"],)).fetchone()
         scripts = self._user_scripts_rows(conn, user["id"])
-        trades = conn.execute("SELECT * FROM trades WHERE username=? ORDER BY created_at DESC", (user["username"],)).fetchall()
+        trades = conn.execute("SELECT * FROM trades WHERE username=? AND COALESCE(is_test,0)=0 ORDER BY created_at DESC", (user["username"],)).fetchall()
         recent = [row_dict(t) for t in trades[:6]]
         pnl = round(sum(t["pnl"] or 0 for t in trades), 2)
+        clot = _client_lot(conn, user["username"])
         conn.close()
         return self._send(200, {
             "Status": True,
             "user": user_public(user),
             "plan": {"id": plan["id"], "name": plan["name"], "price": plan["price"], "categories": json.loads(plan["categories"]), "description": plan["description"]} if plan else None,
             "status": effective_client_status(user),
+            "lot": clot,
             "scripts": scripts,
             "stats": {"total_scripts": len(scripts), "active_scripts": sum(1 for s in scripts if s["active"]),
                       "trades": len(trades), "pnl": pnl},
@@ -5594,9 +6352,16 @@ class Handler(BaseHTTPRequestHandler):
         scripts_by_user = {}
         for cr in cs_rows:
             scripts_by_user.setdefault(cr["user_id"], []).append(cr["script_id"])
+        panel_lots = {}
+        for pr in conn.execute("SELECT username, lot FROM panels").fetchall():
+            try:
+                panel_lots[str(pr["username"] or "").lower()] = max(1, min(100, int(round(float(pr["lot"] or 1)))))
+            except Exception:
+                panel_lots[str(pr["username"] or "").lower()] = 1
         out = []
         for r in rows:
             d = user_public(r)
+            d["lot"] = panel_lots.get(str(r["username"] or "").lower(), 1)
             d["plan_name"] = plans.get(r["plan_id"], "-")
             d["subadmin_name"] = subs.get(r["subadmin_id"], "-")
             d["status"] = effective_client_status(r)
@@ -5671,6 +6436,10 @@ class Handler(BaseHTTPRequestHandler):
                 wallet = 0.0
             if wallet < 0 or wallet > 100000000:
                 return self._send(200, {"Status": False, "message": "Wallet balance is out of range"})
+            try:
+                client_lot = max(1, min(100, int(round(float(body.get("lot") or 1)))))
+            except Exception:
+                client_lot = 1
             cycle = str(body.get("validity_cycle") or "Custom").strip()
             if cycle not in ("Monthly", "Quarterly", "Yearly", "Custom"):
                 cycle = "Custom"
@@ -5707,16 +6476,19 @@ class Handler(BaseHTTPRequestHandler):
             for sid in sel_scripts:
                 if conn.execute("SELECT id FROM scripts WHERE id=?", (sid,)).fetchone():
                     conn.execute("INSERT INTO client_scripts (user_id, script_id, active, allotted_at) VALUES (?,?,?,?)", (uid, sid, 1, _now(0)))
-                    log_script_action(conn, username, sid, "Allotted", "Script allotted on client creation")
-            conn.execute("INSERT INTO panels (username,plan,trading_status,admin_status,running_trade,trade_per_day,max_profit,max_loss,notes,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                         (username, plan["name"], "Off", "Off", 0, 5, 2500, 1500, "New panel", _now(0)))
+            conn.execute("INSERT INTO panels (username,plan,trading_status,admin_status,running_trade,trade_per_day,max_profit,max_loss,notes,updated_at,lot) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                         (username, plan["name"], "Off", "Off", 0, 5, 2500, 1500, "New panel", _now(0), client_lot))
+            try:
+                _sync_client_lot(conn, username, client_lot)
+            except Exception:
+                pass
             conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
                          (user["name"] or user["username"], user["role"].capitalize(),
                           f"Created client {username} · {cycle} validity (till {service_end}) · auto-deactivate {'ON' if auto_deact else 'OFF'}", _now(0)))
             conn.commit()
             return self._send(200, {"Status": True, "message": "Client created successfully", "id": uid, "username": username,
                                     "service_end": service_end, "validity_cycle": cycle, "auto_deactivate": bool(auto_deact),
-                                    "must_change_password": bool(must_change)})
+                                    "lot": client_lot, "must_change_password": bool(must_change)})
         finally:
             conn.close()
 
@@ -5821,11 +6593,22 @@ class Handler(BaseHTTPRequestHandler):
             for sid, r in existing.items():
                 if sid not in wanted:
                     conn.execute("DELETE FROM client_scripts WHERE id=?", (r["id"],))
-                    log_script_action(conn, row["username"], sid, "Removed", "Script un-allotted by " + user["username"])
             for sid in wanted:
                 if sid not in existing and conn.execute("SELECT id FROM scripts WHERE id=?", (sid,)).fetchone():
                     conn.execute("INSERT INTO client_scripts (user_id, script_id, active, allotted_at) VALUES (?,?,?,?)", (cid, sid, 1, _now(0)))
-                    log_script_action(conn, row["username"], sid, "Allotted", "Script allotted by " + user["username"])
+        if "lot" in body and body["lot"] not in (None, ""):
+            try:
+                new_lot = max(1, min(100, int(round(float(body["lot"])))))
+            except Exception:
+                new_lot = 1
+            old_lot = None
+            try:
+                old_p = conn.execute("SELECT lot FROM panels WHERE lower(username)=lower(?)", (row["username"],)).fetchone()
+                if old_p is not None and old_p["lot"] is not None:
+                    old_lot = int(round(float(old_p["lot"])))
+            except Exception:
+                old_lot = None
+            _sync_client_lot(conn, row["username"], new_lot, old_lot=old_lot)
         conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
                      (user["name"] or user["username"], user["role"].capitalize(), f"Updated client {row['username']}", _now(0)))
         conn.commit()
@@ -6091,6 +6874,10 @@ class Handler(BaseHTTPRequestHandler):
                 client.append(_charting_public(saved[seg]))
             else:
                 client.append(_charting_defaults(conn, username, seg))
+        clot = _client_lot(conn, username)
+        for item in client:
+            item["Lot"] = clot
+            item["Quantity"] = clot
         tags = _charting_tag_options(conn, username)
         stats = _charting_stats(conn, username)
         conn.close()
@@ -6235,6 +7022,13 @@ class Handler(BaseHTTPRequestHandler):
 
             existing = conn.execute("SELECT * FROM charting_settings WHERE lower(username)=lower(?) AND segment=?",
                                     (username, seg)).fetchone()
+            old_panel_lot = None
+            try:
+                _prow = conn.execute("SELECT lot FROM panels WHERE lower(username)=lower(?)", (username,)).fetchone()
+                if _prow is not None and _prow["lot"] is not None:
+                    old_panel_lot = int(round(float(_prow["lot"])))
+            except Exception:
+                old_panel_lot = None
             now_str = _now(0)
             if existing:
                 row_id = existing["id"]
@@ -6252,6 +7046,10 @@ class Handler(BaseHTTPRequestHandler):
                               max_loss, running_trade, json.dumps(tags), json.dumps(sym_list), json.dumps(symbol_lots),
                               exit_day, fund, now_str, now_str))
                 row_id = cur_ins.lastrowid
+            try:
+                _sync_client_lot(conn, username, lot, old_lot=old_panel_lot, sync_symbols=False)
+            except Exception:
+                pass
             conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
                          (username, user["role"].capitalize(),
                           "Updated ChartingPlatform settings (%s) — %s · Lot %d · Trade/Day %d · Max Profit %.0f · Max Loss %.0f · Running Trade %d" % (
@@ -6556,7 +7354,6 @@ class Handler(BaseHTTPRequestHandler):
                          (user["id"], sid, 1, _now(0)))
             conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
                          (user["name"] or user["username"], "User", f"Added {main_strategy} script {strategy}", _now(0)))
-            log_script_action(conn, user["username"], sid, "Added", "Added %s script %s" % (main_strategy, strategy))
             conn.commit()
             conn.close()
             return self._send(200, {"Status": True, "message": "Script Added !", "id": sid})
@@ -6593,7 +7390,6 @@ class Handler(BaseHTTPRequestHandler):
             if cs and (user["role"] in ("admin", "superadmin") or cs["user_id"] == user["id"]):
                 conn.execute("UPDATE client_scripts SET active=? WHERE id=?", (1 if trading else 0, cs["id"]))
                 urow = conn.execute("SELECT username FROM users WHERE id=?", (cs["user_id"],)).fetchone()
-                log_script_action(conn, urow["username"] if urow else user["username"], cs["script_id"], "Resumed" if trading else "Paused", "Toggled by " + user["username"])
                 conn.commit()
                 conn.close()
                 return self._send(200, {"Status": True, "message": "Trading " + ("Started" if trading else "Paused")})
@@ -6769,16 +7565,40 @@ class Handler(BaseHTTPRequestHandler):
         req_user = body.get("Username") or (query.get("username") or ["Admin"])[0]
         f_seg = str(body.get("Segment") or (query.get("segment") or [""])[0] or "").strip()
         f_tag = str(body.get("StrategyTag") or (query.get("tag") or [""])[0] or "").strip()
-        f_lot = str(body.get("Lot") or (query.get("lot") or [""])[0] or "").strip()
+        f_lot = str(body.get("Lot") or body.get("lot") or (query.get("lot") or [""])[0] or "").strip()
         f_ds = str(body.get("DataSource") or (query.get("source") or [""])[0] or "").strip()
         f_idx = str(body.get("Index") or (query.get("index") or [""])[0] or "").strip()
         f_mode = str(body.get("TradeMode") or (query.get("mode") or [""])[0] or "").strip().lower()
+        # Simulated Strategy Today "Test" trades (is_test=1) are excluded from Trade History
+        # unless explicitly requested with include_test=1.
+        include_test = str(body.get("include_test") if body.get("include_test") is not None else (query.get("include_test") or [""])[0] or "").strip().lower() in ("1", "true", "yes")
+        f_commodity_only = str(body.get("CommodityOnly") if body.get("CommodityOnly") is not None else (query.get("commodity") or [""])[0] or "").strip().lower() in ("1", "true", "yes", "on")
+        f_exclude_commodity = str(body.get("ExcludeCommodity") if body.get("ExcludeCommodity") is not None else (query.get("exclude_commodity") or [""])[0] or "").strip().lower() in ("1", "true", "yes", "on")
         conn = db()
         allowed = self._trade_scope(conn, user, req_user)
         rows = conn.execute("SELECT * FROM trades ORDER BY created_at DESC, id DESC").fetchall()
+        data_rows = [row_dict(r) for r in rows]
+        # User Trade History also shows their currently OPEN positions so they can exit
+        # them at the live market price (Admin / SubAdmin keep the closed-trade view only).
+        if user["role"] == "user":
+            try:
+                for pr in conn.execute(
+                    "SELECT * FROM positions WHERE status='OPEN' AND lower(username)=lower(?) ORDER BY id DESC",
+                    (user["username"],),
+                ).fetchall():
+                    pd = row_dict(pr)
+                    try:
+                        pnotes = json.loads(pd.get("notes") or "{}")
+                    except Exception:
+                        pnotes = {}
+                    data_rows.append(open_position_trade_row(pd, pnotes))
+            except Exception:
+                pass
 
         def _match(d):
             day = str(d.get("created_at") or "")[:10]
+            if d.get("is_test") and not include_test:
+                return False
             if frm and day < frm:
                 return False
             if to and day > to:
@@ -6787,6 +7607,11 @@ class Handler(BaseHTTPRequestHandler):
                 return False
             if allowed is not None and d["username"] not in allowed:
                 return False
+            _is_com = is_commodity_trade_row(d)
+            if f_commodity_only and not _is_com:
+                return False
+            if f_exclude_commodity and _is_com:
+                return False
             if not d.get("contract_symbol"):
                 d.update(derive_trade_contract(d))
             seg = d.get("segment") or "NSE_Option"
@@ -6794,6 +7619,8 @@ class Handler(BaseHTTPRequestHandler):
             ds = d.get("data_source") or "Option Chain"
             idx = d.get("index_name") or d.get("symbol")
             lots = float(d.get("lots") or d.get("quantity") or 1)
+            lot_size_row = float(d.get("lot_size") or 1) or 1.0
+            lots_count = lots / lot_size_row if lot_size_row > 0 else lots
             emode = "Live" if str(d.get("execution_mode") or "").lower().startswith("live") else "Mock"
             if f_seg and f_seg not in ("ALL", "All") and seg != f_seg:
                 return False
@@ -6801,7 +7628,7 @@ class Handler(BaseHTTPRequestHandler):
                 return False
             if f_lot and f_lot not in ("All",):
                 try:
-                    if abs(lots - float(f_lot)) > 1e-6:
+                    if abs(lots_count - float(f_lot)) > 1e-6:
                         return False
                 except Exception:
                     pass
@@ -6816,16 +7643,25 @@ class Handler(BaseHTTPRequestHandler):
         out = []
         total_pnl = 0.0
         ft, fl, fs, fi, fg = set(), set(), set(), set(), set()
-        for r in rows:
-            d = row_dict(r)
+        for d in data_rows:
             # facets over date + user scope (before attribute filters)
             day = str(d.get("created_at") or "")[:10]
             scope_ok = (not frm or day >= frm) and (not to or day <= to) and (allowed is None or d["username"] in allowed)
+            if d.get("is_test") and not include_test:
+                scope_ok = False
+            _is_com = is_commodity_trade_row(d)
+            if f_commodity_only and not _is_com:
+                scope_ok = False
+            if f_exclude_commodity and _is_com:
+                scope_ok = False
             if scope_ok:
                 dd = dict(d)
                 if not dd.get("contract_symbol"):
                     dd.update(derive_trade_contract(dd))
-                ft.add(dd.get("strategy_tag") or ""); fl.add(float(dd.get("lots") or dd.get("quantity") or 1))
+                dd_lots = float(dd.get("lots") or dd.get("quantity") or 1)
+                dd_ls = float(dd.get("lot_size") or 1) or 1.0
+                dd_lots_count = dd_lots / dd_ls if dd_ls > 0 else dd_lots
+                ft.add(dd.get("strategy_tag") or ""); fl.add(dd_lots_count)
                 fs.add(dd.get("data_source") or ""); fi.add(dd.get("index_name") or ""); fg.add(dd.get("segment") or "")
             if not _match(d):
                 continue
@@ -6834,8 +7670,25 @@ class Handler(BaseHTTPRequestHandler):
             ds = d.get("data_source") or "Option Chain"
             idx = d.get("index_name") or d.get("symbol")
             lots = float(d.get("lots") or d.get("quantity") or 1)
+            lot_size_row = float(d.get("lot_size") or 1) or 1.0
+            lots_count = lots / lot_size_row if lot_size_row > 0 else lots
             emode = "Live" if str(d.get("execution_mode") or "").lower().startswith("live") else "Mock"
+            _is_open_pos = bool(d.get("_is_open_position"))
             lf = trade_live_fields(d)
+            _live_opt = _trade_option_quote(d)
+            # For an OPEN position (Exit button row) resolve the live option LTP right away
+            # so the displayed Live Price matches the price the Exit action will use.
+            if _is_open_pos and _live_opt is None:
+                _live_opt = _option_contract_live_ltp(d.get("contract_symbol"), sync=True)
+            if _live_opt is not None:
+                _sign = 1 if str(d.get("trade_type") or "BUY").upper() == "BUY" else -1
+                _ep = float(d.get("entry_price") or 0)
+                lf["live_price"] = _live_opt
+                lf["live_pnl"] = round((_live_opt - _ep) * lots * _sign, 2)
+                lf["live_pnl_pct"] = round((_live_opt - _ep) / _ep * 100.0 * _sign, 2) if _ep else 0.0
+            if _is_open_pos:
+                lf["pnl"] = lf["live_pnl"]
+                lf["pnl_pct"] = lf["live_pnl_pct"]
             pnl = float(lf["pnl"])
             total_pnl += pnl
             out.append({
@@ -6843,6 +7696,7 @@ class Handler(BaseHTTPRequestHandler):
                 "Token": d["token"], "Exchange": d["exchange"], "TradeType": d["trade_type"],
                 "ETime": d["entry_time"], "EPrice": d["entry_price"], "ExitTime": d["exit_time"] or "",
                 "ExitPrice": d["exit_price"], "Quantity": lots, "Lots": lots,
+                "LotsCount": round(lots_count, 4),
                 "LotSize": float(d.get("lot_size") or 1), "Segment": seg, "IndexName": idx, "DataSource": ds,
                 "StrategyTag": tag, "TradeMode": emode, "PnL": round(pnl, 2), "PnLPct": lf["pnl_pct"],
                 "LivePrice": lf["live_price"], "LivePnL": lf["live_pnl"], "LivePnLPct": lf["live_pnl_pct"],
@@ -6850,6 +7704,7 @@ class Handler(BaseHTTPRequestHandler):
                 "TradeExecution": d["execution_mode"], "MainStrategy": d["strategy_family"],
                 "Strategy": d["strategy_name"], "GroupN": d["group_name"], "Username": d["username"],
                 "IsTest": bool(d.get("is_test")),
+                "IsOpenPosition": _is_open_pos, "PositionId": d.get("_position_id"),
             })
         conn.close()
         facets = {
@@ -6871,7 +7726,7 @@ class Handler(BaseHTTPRequestHandler):
     def api_netpnl(self, user):
         conn = db()
         allowed = self._trade_scope(conn, user)
-        rows = conn.execute("SELECT * FROM trades ORDER BY created_at").fetchall()
+        rows = conn.execute("SELECT * FROM trades WHERE COALESCE(is_test,0)=0 ORDER BY created_at").fetchall()
         conn.close()
         rows = [r for r in rows if allowed is None or r["username"] in allowed]
         total = round(sum(r["pnl"] or 0 for r in rows), 2)
@@ -7239,6 +8094,9 @@ class Handler(BaseHTTPRequestHandler):
                              (strategy_name, group_name, group_name)).fetchone()
             if r:
                 return r["family"], r["symbol"], r["group_name"]
+            for cname, cfam in STRATEGY_CATALOG:
+                if cname == strategy_name:
+                    return cfam, "NIFTY", group_name
         return "Scalping", "NIFTY", group_name
 
     def api_strategy_today(self, query, user):
@@ -7293,6 +8151,21 @@ class Handler(BaseHTTPRequestHandler):
             strategies.append({
                 "key": f"{sname}|{gname}", "strategy_name": sname, "strategy_family": sc["main_strategy"] or "-",
                 "group_name": gname, "symbol": sc["symbol"] or "-", "configured": True,
+                "total_trades": 0, "closed": 0, "open": 0, "wins": 0, "losses": 0, "win_rate": 0.0,
+                "pnl": 0.0, "avg_pnl": 0.0, "avg_entry": None, "avg_exit": None, "qty": 0.0,
+                "first_entry": "", "last_exit": "", "users": 0, "test_trades": 0,
+            })
+        # Always include the complete built-in strategy catalog (even with no configured
+        # bot script and no trades on the selected date).
+        seen_names = {x["strategy_name"] for x in strategies}
+        for cname, cfam in STRATEGY_CATALOG:
+            if not cname or cname in seen_names:
+                continue
+            seen_names.add(cname)
+            seen_keys.add((cname, "-"))
+            strategies.append({
+                "key": f"{cname}|-", "strategy_name": cname, "strategy_family": cfam,
+                "group_name": "-", "symbol": "NIFTY", "configured": False,
                 "total_trades": 0, "closed": 0, "open": 0, "wins": 0, "losses": 0, "win_rate": 0.0,
                 "pnl": 0.0, "avg_pnl": 0.0, "avg_entry": None, "avg_exit": None, "qty": 0.0,
                 "first_entry": "", "last_exit": "", "users": 0, "test_trades": 0,
@@ -7407,6 +8280,7 @@ class Handler(BaseHTTPRequestHandler):
                     "RELIANCE": 5960.0, "HDFCBANK": 1740.0, "TCS": 4100.0, "INFY": 1850.0, "ICICIBANK": 1290.0, "SBIN": 820.0}
         base = base_map.get(symbol) or round(random.uniform(350, 3200), 2)
         drift = 0.004 if symbol in ("NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY") else 0.006
+        client_lot = _client_lot(conn, uname)
         created = []
         n_test = 2
         for i in range(n_test):
@@ -7418,7 +8292,7 @@ class Handler(BaseHTTPRequestHandler):
             entry_time = f"{req_date} {entry_min // 60:02d}:{entry_min % 60:02d}:00"
             exit_time = f"{req_date} {exit_min // 60:02d}:{exit_min % 60:02d}:00"
             entry_price = round(base * (1 + random.uniform(-drift, drift)), 2)
-            qty = random.choice([1, 1, 2])
+            qty = float(client_lot)
             tgt_pts = round(entry_price * random.uniform(0.004, 0.011), 2)
             sl_pts = round(entry_price * random.uniform(0.003, 0.008), 2)
             win = random.random() < 0.6
@@ -7434,7 +8308,15 @@ class Handler(BaseHTTPRequestHandler):
                                (uname, family, strategy_name, symbol, token, "NSE", ttype, entry_time, entry_price, exit_time, exit_price, qty, pnl, target, sl, reason, "Mock Trade", group, entry_time, 1))
             created.append(cur.lastrowid)
             try:
-                apply_trade_meta(conn, cur.lastrowid)
+                trow = conn.execute("SELECT * FROM trades WHERE id=?", (cur.lastrowid,)).fetchone()
+                meta = derive_trade_contract(row_dict(trow))
+                ls = float(meta.get("lot_size") or TRADE_LOT_SIZES.get(symbol, 1) or 1)
+                eff_qty = float(client_lot) * ls
+                eff_pnl = round((exit_price - entry_price) * eff_qty * sign, 2)
+                conn.execute("UPDATE trades SET quantity=?, pnl=? WHERE id=?", (eff_qty, eff_pnl, cur.lastrowid))
+                meta["lots"] = eff_qty
+                meta["lot_size"] = ls
+                apply_trade_meta(conn, cur.lastrowid, explicit=meta)
             except Exception:
                 pass
         conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
@@ -7444,6 +8326,182 @@ class Handler(BaseHTTPRequestHandler):
         conn.close()
         return self._send(200, {"Status": True, "message": f"{n_test} test trades generated for {strategy_name} ({group})",
                                 "created": n_test, "ids": created, "username": uname, "symbol": symbol, "family": family})
+
+    # ========================================================================
+    # Admin: Strategy Win Rate (all-time + today per strategy, with trades)
+    # ========================================================================
+    def _wr_trade_row(self, r):
+        closed = bool(r["exit_time"] or r["exit_price"] is not None)
+        entry_time = r["entry_time"] or r["created_at"] or ""
+        exit_time = r["exit_time"] or ""
+        entry_price = float(r["entry_price"] or 0)
+        exit_price = r["exit_price"]
+        qty = float(r["quantity"] or 0)
+        ttype = (r["trade_type"] or "BUY").upper()
+        pnl = float(r["pnl"] or 0)
+        try:
+            e_dt = datetime.strptime(entry_time[:16], "%Y-%m-%d %H:%M")
+            x_dt = datetime.strptime(exit_time[:16], "%Y-%m-%d %H:%M") if exit_time else None
+            dur = int((x_dt - e_dt).total_seconds() // 60) if x_dt else None
+        except Exception:
+            dur = None
+        pnl_pct = round((float(exit_price) - entry_price) / entry_price * 100.0 * (1 if ttype == "BUY" else -1), 2) if (closed and exit_price is not None and entry_price) else None
+        return {
+            "id": r["id"], "username": r["username"], "strategy_family": r["strategy_family"],
+            "strategy_name": r["strategy_name"], "group_name": r["group_name"] or "-",
+            "symbol": r["symbol"], "exchange": r["exchange"], "trade_type": ttype,
+            "entry_date": entry_time[:10], "entry_clock": entry_time[11:19] if len(entry_time) >= 19 else (entry_time[11:16] if len(entry_time) >= 16 else ""),
+            "entry_time": entry_time, "entry_price": entry_price,
+            "exit_date": exit_time[:10] if exit_time else "",
+            "exit_clock": exit_time[11:19] if len(exit_time) >= 19 else (exit_time[11:16] if len(exit_time) >= 16 else ""),
+            "exit_time": exit_time, "exit_price": exit_price, "quantity": qty, "pnl": round(pnl, 2),
+            "pnl_pct": pnl_pct, "target": r["target"], "sl": r["sl"],
+            "exit_reason": r["exit_reason"] or ("OPEN" if not closed else "-"),
+            "execution_mode": r["execution_mode"] or "-", "status": "Closed" if closed else "Open",
+            "duration_min": dur, "contract_symbol": r["contract_symbol"], "segment": r["segment"],
+        }
+
+    def api_strategy_win_rate(self, query, user):
+        if user["role"] not in ("admin", "superadmin"):
+            return self._send(403, {"Status": False, "message": "Admin privileges required"})
+        today = ist_now().strftime("%Y-%m-%d")
+        conn = db()
+        rows = conn.execute("SELECT * FROM trades WHERE COALESCE(is_test,0)=0 ORDER BY entry_time, id").fetchall()
+        scripts = conn.execute("""SELECT s.strategy, s.main_strategy, s.symbol, s.trading, s.owner, s.exchange, s.config, g.group_name
+                                  FROM scripts s LEFT JOIN groups g ON g.id=s.group_id ORDER BY s.id""").fetchall()
+        conn.close()
+
+        def _stats(trs):
+            closed = [t for t in trs if (t["exit_time"] or t["exit_price"] is not None)]
+            wins = sum(1 for t in closed if float(t["pnl"] or 0) > 0)
+            losses = sum(1 for t in closed if float(t["pnl"] or 0) < 0)
+            pnls = [float(t["pnl"] or 0) for t in trs]
+            return {
+                "trades": len(trs), "closed": len(closed), "open": len(trs) - len(closed),
+                "wins": wins, "losses": losses,
+                "win_rate": round(wins / (wins + losses) * 100.0, 1) if (wins + losses) else 0.0,
+                "pnl": round(sum(pnls), 2),
+                "avg_pnl": round(sum(pnls) / len(pnls), 2) if pnls else 0.0,
+            }
+
+        def _zero_row(sname, fam, gname, sym, configured):
+            return {
+                "key": f"{sname}|{gname}", "strategy_name": sname, "strategy_family": fam or "-",
+                "group_name": gname, "symbol": sym or "-", "configured": configured,
+                "total_trades": 0, "closed": 0, "open": 0, "wins": 0, "losses": 0, "win_rate": 0.0,
+                "pnl": 0.0, "avg_pnl": 0.0,
+                "today_trades": 0, "today_closed": 0, "today_open": 0, "today_wins": 0, "today_losses": 0,
+                "today_win_rate": 0.0, "today_pnl": 0.0, "today_avg_pnl": 0.0,
+                "last_entry": "", "users": 0, "configured_script": configured,
+            }
+
+        grouped = {}
+        for r in rows:
+            key = ((r["strategy_name"] or "-").strip(), (r["group_name"] or "-").strip())
+            grouped.setdefault(key, []).append(r)
+
+        strategies = []
+        for (sname, gname), trs in grouped.items():
+            all_s = _stats(trs)
+            today_trs = [t for t in trs if str(t["entry_time"] or t["created_at"] or "")[:10] == today]
+            td_s = _stats(today_trs)
+            entries = sorted(t["entry_time"] for t in trs if t["entry_time"])
+            strategies.append({
+                "key": f"{sname}|{gname}", "strategy_name": sname,
+                "strategy_family": trs[0]["strategy_family"] or "-",
+                "group_name": gname, "symbol": trs[0]["symbol"] or "-",
+                "configured": any((sc["strategy"] == sname and (sc["group_name"] or sc["strategy"] or sc["owner"]) == gname) for sc in scripts),
+                "configured_script": any((sc["strategy"] == sname and (sc["group_name"] or sc["strategy"] or sc["owner"]) == gname) for sc in scripts),
+                "total_trades": all_s["trades"], "closed": all_s["closed"], "open": all_s["open"],
+                "wins": all_s["wins"], "losses": all_s["losses"], "win_rate": all_s["win_rate"],
+                "pnl": all_s["pnl"], "avg_pnl": all_s["avg_pnl"],
+                "today_trades": td_s["trades"], "today_closed": td_s["closed"], "today_open": td_s["open"],
+                "today_wins": td_s["wins"], "today_losses": td_s["losses"], "today_win_rate": td_s["win_rate"],
+                "today_pnl": td_s["pnl"], "today_avg_pnl": td_s["avg_pnl"],
+                "last_entry": entries[-1] if entries else "",
+                "users": len({t["username"] for t in trs if t["username"]}),
+            })
+        seen_keys = {(x["strategy_name"], x["group_name"]) for x in strategies}
+        seen_names = {x["strategy_name"] for x in strategies}
+        for sc in scripts:
+            sname = (sc["strategy"] or "").strip()
+            gname = (sc["group_name"] or sc["owner"] or sname or "-").strip()
+            if not sname or (sname, gname) in seen_keys:
+                continue
+            seen_keys.add((sname, gname))
+            seen_names.add(sname)
+            strategies.append(_zero_row(sname, sc["main_strategy"], gname, sc["symbol"], True))
+        for cname, cfam in STRATEGY_CATALOG:
+            if not cname or cname in seen_names:
+                continue
+            seen_names.add(cname)
+            seen_keys.add((cname, "-"))
+            strategies.append(_zero_row(cname, cfam, "-", "NIFTY", False))
+        strategies.sort(key=lambda x: (-x["total_trades"], -x["today_trades"], -x["win_rate"], x["strategy_name"].lower()))
+
+        def _sum(key):
+            return sum(float(x.get(key) or 0) for x in strategies)
+
+        total_wins = int(_sum("wins"))
+        total_losses = int(_sum("losses"))
+        today_wins = int(_sum("today_wins"))
+        today_losses = int(_sum("today_losses"))
+        summary = {
+            "total_strategies": len(strategies),
+            "traded_strategies": sum(1 for x in strategies if x["total_trades"] > 0),
+            "today_traded_strategies": sum(1 for x in strategies if x["today_trades"] > 0),
+            "total_trades": int(_sum("total_trades")), "closed": int(_sum("closed")), "open": int(_sum("open")),
+            "wins": total_wins, "losses": total_losses,
+            "win_rate": round(total_wins / (total_wins + total_losses) * 100.0, 1) if (total_wins + total_losses) else 0.0,
+            "total_pnl": round(_sum("pnl"), 2),
+            "today_trades": int(_sum("today_trades")), "today_closed": int(_sum("today_closed")),
+            "today_open": int(_sum("today_open")),
+            "today_wins": today_wins, "today_losses": today_losses,
+            "today_win_rate": round(today_wins / (today_wins + today_losses) * 100.0, 1) if (today_wins + today_losses) else 0.0,
+            "today_pnl": round(_sum("today_pnl"), 2),
+        }
+        return self._send(200, {"Status": True, "today": today, "summary": summary, "strategies": strategies})
+
+    def api_strategy_win_rate_trades(self, query, user):
+        if user["role"] not in ("admin", "superadmin"):
+            return self._send(403, {"Status": False, "message": "Admin privileges required"})
+        strategy = (query.get("strategy") or [""])[0].strip()
+        group = (query.get("group") or [""])[0].strip()
+        scope = (query.get("scope") or ["all"])[0].strip().lower()
+        if scope not in ("all", "today"):
+            scope = "all"
+        today = ist_now().strftime("%Y-%m-%d")
+        conn = db()
+        sql = "SELECT * FROM trades WHERE COALESCE(is_test,0)=0"
+        params = []
+        if scope == "today":
+            sql += " AND substr(COALESCE(entry_time, created_at),1,10)=?"
+            params.append(today)
+        if strategy:
+            sql += " AND strategy_name=?"
+            params.append(strategy)
+        if group and group != "-":
+            sql += " AND COALESCE(group_name,'-')=?"
+            params.append(group)
+        sql += " ORDER BY entry_time DESC, id DESC LIMIT 2000"
+        rows = conn.execute(sql, params).fetchall()
+        conn.close()
+        trades = [self._wr_trade_row(r) for r in rows]
+        closed = [t for t in trades if t["status"] == "Closed"]
+        closed_pnls = [t["pnl"] for t in closed]
+        wins = sum(1 for p in closed_pnls if p > 0)
+        losses = sum(1 for p in closed_pnls if p < 0)
+        all_pnls = [t["pnl"] for t in trades]
+        summary = {
+            "total_trades": len(trades), "closed": len(closed), "open": len(trades) - len(closed),
+            "wins": wins, "losses": losses,
+            "win_rate": round(wins / (wins + losses) * 100.0, 1) if (wins + losses) else 0.0,
+            "pnl": round(sum(all_pnls), 2), "avg_pnl": round(sum(all_pnls) / len(all_pnls), 2) if all_pnls else 0.0,
+            "best": round(max(closed_pnls), 2) if closed_pnls else 0.0,
+            "worst": round(min(closed_pnls), 2) if closed_pnls else 0.0,
+        }
+        return self._send(200, {"Status": True, "strategy": strategy, "group": group, "scope": scope,
+                                "date": today if scope == "today" else "all", "summary": summary, "trades": trades})
 
     # ========================================================================
     # Broker / Demat connection (Set API Key + Live Trading toggle)
@@ -8137,6 +9195,7 @@ class Handler(BaseHTTPRequestHandler):
                             "account_type": u["account_type"] or "live", "trading_on": t_on, "live_trading": live_on,
                             "admin_signal": bool(p and str(p["admin_status"] or "On") == "On"),
                             "subscription_active": sub_ok, "open_positions": open_n, "running_limit": limit,
+                            "lot": _client_lot(conn, u["username"]),
                             "eligible": hint == "", "hint": hint})
         summary = {"sent": len(items), "open_trades": sum(1 for x in items if x["status"] == "OPEN"),
                    "executed": sum(x["executed_count"] for x in items), "skipped": sum(x["skipped_count"] for x in items),
@@ -8331,27 +9390,32 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 brow = conn.execute("SELECT * FROM broker_accounts WHERE username=?", (uname,)).fetchone()
                 want_live = bool(live_routing and _live_trading_active(u, now) and (u["account_type"] or "live") != "demo" and brow and brow["connected"])
+                client_lot = _client_lot(conn, uname)
+                u_lots = float(lots) * float(client_lot)
+                u_qty = u_lots * float(lot_size)
                 notes = {"admin_trade_id": aid, "admin": True, "sent_by": user["username"], "note": note, "instrument": instrument,
                          "underlying": sym, "strike": strike, "option_type": option_type, "expiry": expiry, "segment": seg_tag,
-                         "entry_spot": round(float(spot or 0), 2), "lots": lots, "lot_size": lot_size, "contract": contract}
+                         "entry_spot": round(float(spot or 0), 2), "lots": u_lots, "lot_size": lot_size, "contract": contract}
                 if instrument == "OPTION":
                     notes["entry_prem"] = entry_r
                 cur2 = conn.execute("""INSERT INTO positions (username, script_id, strategy_family, strategy_name, symbol, exchange, trade_type, qty, entry_price,
                                        entry_time, exit_time_plan, target, sl, status, execution_mode, group_name, notes, last_price, last_pnl, created_at, updated_at)
                                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                                    (uname, None, "Admin Signal", "Admin Signal", sym, exchange, side, qty, entry_r, now_str, "",
+                                    (uname, None, "Admin Signal", "Admin Signal", sym, exchange, side, u_qty, entry_r, now_str, "",
                                      target, sl, "OPEN", "Live Trade" if want_live else "Mock Trade", "Admin Signal",
                                      json.dumps(notes), entry_r, 0, now_str, now_str))
                 pid = cur2.lastrowid
-                res = _engine_execute_order(conn, uname, sym, exchange, side, qty, entry_r, want_live, now_str, position_id=pid,
-                                            strategy_name="Admin Signal", token="", trading_symbol=contract)
-                notes.update({"entry_order": res.get("order_id"), "entry_mode": res.get("mode"), "entry_msg": res.get("message")})
+                res = _engine_execute_order(conn, uname, sym, exchange, side, u_qty, entry_r, want_live, now_str, position_id=pid,
+                                            strategy_name="Admin Signal", token="", trading_symbol=contract,
+                                            underlying=sym, instrument=instrument, expiry=expiry, strike=strike, option_type=option_type)
+                notes.update({"entry_order": res.get("order_id"), "entry_mode": res.get("mode"), "entry_msg": res.get("message"),
+                              "entry_token": str(res.get("security_id") or "")})
                 conn.execute("UPDATE positions SET broker_order_id=?, broker_name=?, notes=? WHERE id=?",
                              (res.get("order_id") or "", res.get("broker_name") or "", json.dumps(notes), pid))
                 conn.execute("""INSERT INTO admin_trade_recipients (admin_trade_id, username, status, position_id, order_id, broker_name, mode, qty, entry_price, created_at)
                                 VALUES (?,?,?,?,?,?,?,?,?,?)""",
                              (aid, uname, "EXECUTED", pid, res.get("order_id") or "", res.get("broker_name") or "",
-                              res.get("mode") or ("LIVE" if want_live else "PAPER"), qty, entry_r, now_str))
+                              res.get("mode") or ("LIVE" if want_live else "PAPER"), u_qty, entry_r, now_str))
                 executed += 1
             except Exception as e:
                 _skip(uname, "Execution error: " + str(e)[:80])
@@ -8649,7 +9713,17 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             notes = {}
         family = pos["strategy_family"] or ""
-        cur_px = _position_live_price(family, pos["symbol"], notes, pos["entry_price"])
+        contract = str(notes.get("contract") or notes.get("contract_symbol") or "")
+        if not contract:
+            try:
+                pmeta = charting_trade_meta(row_dict(pos), notes, float(pos["entry_price"] or 0), float(pos["qty"] or 0)) if notes.get("charting_bot") \
+                    else engine_trade_meta(row_dict(pos), notes, float(pos["entry_price"] or 0), float(pos["qty"] or 0))
+                contract = str((pmeta or {}).get("contract_symbol") or "")
+            except Exception:
+                contract = ""
+        cur_px = _option_contract_live_ltp(contract, sync=True)
+        if cur_px is None:
+            cur_px = _position_live_price(family, pos["symbol"], notes, pos["entry_price"])
         res = _engine_close_position(conn, pos, cur_px, "MANUAL", by=user["name"] or user["username"], now=ist_now())
         conn.execute("UPDATE panels SET running_trade = (SELECT COUNT(*) FROM positions p WHERE p.username = panels.username AND p.status='OPEN')")
         conn.commit()
@@ -8712,7 +9786,7 @@ class Handler(BaseHTTPRequestHandler):
             ("system", ("/settings", "/system", "/branding", "/theme")),
             ("support", ("/tickets", "/updates", "/qa", "/bugs")),
             ("signals", ("/signals", "/AdminChartingPlatformData1", "/ChartingPlatformSegment", "/StrategyTag", "/StrategyTagdata", "/ChartingStretegyTag", "/EditChartingStretegyTag", "/ClientStrategyTag", "/ClientStrategyTagDetails")),
-            ("bots", ("/admingrouptable", "/adminstrategiesgroup", "/deletegroup", "/groupstrategies", "/Option_Detail", "/AdminAddscript", "/Addscript", "/Continue", "/Discontinue", "/Squareoff", "/scripts/all", "/strategy-today", "/checkbotname", "/strategyRequirementDetails", "/getStrategyRequirementDetails", "/ChartAllotStretegy", "/templateData", "/deleteTemplateData")),
+            ("bots", ("/admingrouptable", "/adminstrategiesgroup", "/deletegroup", "/groupstrategies", "/Option_Detail", "/AdminAddscript", "/Addscript", "/Continue", "/Discontinue", "/Squareoff", "/scripts/all", "/strategy-today", "/strategy-win-rate", "/checkbotname", "/strategyRequirementDetails", "/getStrategyRequirementDetails", "/ChartAllotStretegy", "/templateData", "/deleteTemplateData")),
         ]
         for mod, prefixes in mapping:
             matched = False
@@ -8752,7 +9826,7 @@ class Handler(BaseHTTPRequestHandler):
         paid = conn.execute("SELECT COALESCE(SUM(amount),0) s, COUNT(*) n FROM payments WHERE status='PAID'").fetchone()
         pending_pay = conn.execute("SELECT COUNT(*) n FROM payments WHERE status='CREATED'").fetchone()["n"]
         pending_req = conn.execute("SELECT COUNT(*) n FROM plan_requests WHERE status='Pending'").fetchone()["n"]
-        trades = conn.execute("SELECT COUNT(*) n, COALESCE(SUM(pnl),0) p FROM trades").fetchone()
+        trades = conn.execute("SELECT COUNT(*) n, COALESCE(SUM(pnl),0) p FROM trades WHERE COALESCE(is_test,0)=0").fetchone()
         open_pos = conn.execute("SELECT COUNT(*) n FROM positions WHERE status='OPEN'").fetchone()["n"]
         offers = conn.execute("SELECT COUNT(*) n FROM admin_offers WHERE status='Active'").fetchone()["n"]
         panels = conn.execute("SELECT COUNT(*) n FROM panels").fetchone()["n"]
@@ -9253,7 +10327,7 @@ class Handler(BaseHTTPRequestHandler):
         if allowed is not None:
             users = [u for u in users if u["username"] in allowed]
         user_names = {u["username"] for u in users}
-        trades_all = [row_dict(r) for r in conn.execute("SELECT * FROM trades ORDER BY created_at, id").fetchall()]
+        trades_all = [row_dict(r) for r in conn.execute("SELECT * FROM trades WHERE COALESCE(is_test,0)=0 ORDER BY created_at, id").fetchall()]
         if allowed is not None:
             trades_all = [t for t in trades_all if t["username"] in allowed]
         payments = [row_dict(r) for r in conn.execute("SELECT * FROM payments ORDER BY created_at").fetchall()]
@@ -9428,7 +10502,7 @@ class Handler(BaseHTTPRequestHandler):
             users = [u for u in users if u["username"] in allowed]
         names = {u["username"] for u in users}
         plans = {p["id"]: row_dict(p) for p in conn.execute("SELECT * FROM plans").fetchall()}
-        trades = [row_dict(r) for r in conn.execute("SELECT username, pnl, created_at, exit_time FROM trades ORDER BY id").fetchall() if allowed is None or r["username"] in names]
+        trades = [row_dict(r) for r in conn.execute("SELECT username, pnl, created_at, exit_time FROM trades WHERE COALESCE(is_test,0)=0 ORDER BY id").fetchall() if allowed is None or r["username"] in names]
         orders = {}
         try:
             for r in conn.execute("SELECT username, COUNT(*) n FROM orders GROUP BY username").fetchall():
@@ -9497,7 +10571,7 @@ class Handler(BaseHTTPRequestHandler):
                 continue
             if role_f and str(l.get("role") or "").lower() != role_f:
                 continue
-            if q and q not in ("%s %s %s %s" % (l.get("user"), l.get("role"), l.get("action"), l.get("ip") or "")).lower():
+            if q and q not in ("%s %s %s" % (l.get("user"), l.get("role"), l.get("action"))).lower():
                 continue
             out.append(l)
             if len(out) >= limit:
@@ -9719,8 +10793,10 @@ class Handler(BaseHTTPRequestHandler):
                             target, sl, "OPEN", "Live Trade" if want_live else "Mock Trade", "Manual", json.dumps(notes), round(premium, 2), 0, now_str, now_str))
         pid = cur.lastrowid
         res = _engine_execute_order(conn, uname, sym, "NFO", side, qty, round(premium, 2), want_live, now_str, position_id=pid,
-                                    strategy_name="Option Chain", token=str(body.get("token") or ""), trading_symbol=contract)
-        notes.update({"entry_order": res.get("order_id"), "entry_mode": res.get("mode"), "entry_msg": res.get("message")})
+                                    strategy_name="Option Chain", token=str(body.get("token") or ""), trading_symbol=contract,
+                                    underlying=sym, instrument="OPTION", expiry=exp_used, strike=strike, option_type=opt)
+        notes.update({"entry_order": res.get("order_id"), "entry_mode": res.get("mode"), "entry_msg": res.get("message"),
+                      "entry_token": str(res.get("security_id") or "")})
         conn.execute("UPDATE positions SET broker_order_id=?, broker_name=?, notes=? WHERE id=?",
                      (res.get("order_id") or "", res.get("broker_name") or "", json.dumps(notes), pid))
         conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
@@ -10109,6 +11185,10 @@ class Handler(BaseHTTPRequestHandler):
         cols = list(panel.keys())
         cur = conn.execute("INSERT INTO panels (%s) VALUES (%s)" % (", ".join(cols), ",".join("?" for _ in cols)), [panel[c] for c in cols])
         pid = cur.lastrowid
+        try:
+            _sync_client_lot(conn, username, panel["lot"])
+        except Exception:
+            pass
         conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
                      (user["name"] or user["username"], user["role"].capitalize(), "Added panel for @%s" % username, _now(0)))
         conn.commit(); conn.close()
@@ -10123,11 +11203,19 @@ class Handler(BaseHTTPRequestHandler):
         row = conn.execute("SELECT * FROM panels WHERE id=?", (pid,)).fetchone()
         if not row:
             conn.close(); return self._send(404, {"Status": False, "message": "Panel not found"})
+        old_lot = None
+        if "lot" in body and body.get("lot") not in (None, ""):
+            try:
+                old_lot = int(round(float(row["lot"] or 1)))
+            except Exception:
+                old_lot = None
         sets, vals = [], []
         for f in self.PANEL_NUM_FIELDS + ("running_trade",):
             if f in body and body[f] not in (None, ""):
                 try:
                     v = float(body[f])
+                    if f == "lot":
+                        v = max(1, min(100, int(round(v))))
                     sets.append(f + "=?"); vals.append(int(v) if f in ("lot", "trade_per_day", "trade_count", "running_trade_limit", "running_trade") else v)
                 except Exception:
                     pass
@@ -10137,6 +11225,11 @@ class Handler(BaseHTTPRequestHandler):
         if sets:
             sets.append("updated_at=?"); vals.append(ist_now().strftime("%Y-%m-%d %H:%M:%S")); vals.append(pid)
             conn.execute("UPDATE panels SET %s WHERE id=?" % ", ".join(sets), vals)
+            if "lot" in body and body.get("lot") not in (None, ""):
+                try:
+                    _sync_client_lot(conn, row["username"], body.get("lot"), old_lot=old_lot)
+                except Exception:
+                    pass
             conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
                          (user["name"] or user["username"], user["role"].capitalize(), "Updated panel @%s" % row["username"], _now(0)))
             conn.commit()
@@ -10219,9 +11312,11 @@ class Handler(BaseHTTPRequestHandler):
             f_ds = str(body.get("data_source") or body.get("DataSource") or "").strip()
             f_idx = str(body.get("index") or body.get("Index") or "").strip()
             f_mode = str(body.get("trade_mode") or body.get("TradeMode") or "").strip().lower()
+            f_commodity_only = str(body.get("commodity_only") or body.get("CommodityOnly") or "").strip().lower() in ("1", "true", "yes", "on")
+            f_exclude_commodity = str(body.get("exclude_commodity") or body.get("ExcludeCommodity") or "").strip().lower() in ("1", "true", "yes", "on")
             conn = db()
             allowed = self._trade_scope(conn, user, req_user)
-            trs = [row_dict(r) for r in conn.execute("SELECT * FROM trades ORDER BY created_at DESC, id DESC").fetchall()]
+            trs = [row_dict(r) for r in conn.execute("SELECT * FROM trades WHERE COALESCE(is_test,0)=0 ORDER BY created_at DESC, id DESC").fetchall()]
             conn.close()
             if allowed is not None:
                 trs = [t for t in trs if t["username"] in allowed]
@@ -10235,6 +11330,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not t.get("contract_symbol"):
                     t.update(derive_trade_contract(t))
                 lots = float(t.get("lots") or t.get("quantity") or 1)
+                lot_size_exp = float(t.get("lot_size") or 1) or 1.0
+                lots_count_exp = lots / lot_size_exp if lot_size_exp > 0 else lots
                 emode = "live" if str(t.get("execution_mode") or "").lower().startswith("live") else "mock"
                 if f_seg and f_seg not in ("ALL", "All") and t.get("segment") != f_seg:
                     return False
@@ -10242,7 +11339,7 @@ class Handler(BaseHTTPRequestHandler):
                     return False
                 if f_lot and f_lot not in ("All",):
                     try:
-                        if abs(lots - float(f_lot)) > 1e-6:
+                        if abs(lots_count_exp - float(f_lot)) > 1e-6:
                             return False
                     except Exception:
                         pass
@@ -10251,6 +11348,11 @@ class Handler(BaseHTTPRequestHandler):
                 if f_idx and f_idx not in ("All",) and t.get("index_name") != f_idx:
                     return False
                 if f_mode and f_mode not in ("all",) and emode != f_mode:
+                    return False
+                _is_com = is_commodity_trade_row(t)
+                if f_commodity_only and not _is_com:
+                    return False
+                if f_exclude_commodity and _is_com:
                     return False
                 return True
             trs = [t for t in trs if _exp_match(t)]
@@ -10261,7 +11363,7 @@ class Handler(BaseHTTPRequestHandler):
             for i, t in enumerate(trs, 1):
                 lf = trade_live_fields(t)
                 tot += float(t.get("pnl") or 0)
-                rows.append([i, t.get("contract_symbol"), t.get("symbol"), t.get("segment"), t.get("lots"), t.get("lot_size"),
+                rows.append([i, t.get("contract_symbol"), t.get("symbol"), t.get("segment"), round(lots_count_exp, 4), t.get("lot_size"),
                              t.get("strategy_name"), t.get("strategy_tag"), t.get("index_name"), t.get("data_source"),
                              str(t.get("created_at") or "")[:10], t.get("username"), t.get("strategy_family"), t.get("trade_type"),
                              t.get("entry_time"), t.get("entry_price"), t.get("exit_time"), t.get("exit_price"),
@@ -10347,20 +11449,6 @@ class Handler(BaseHTTPRequestHandler):
     # Account pages (profile, password, service report, script logs,
     # transaction requests, copy trading, master account, my funds)
     # ========================================================================
-    def _payload_ip(self, body):
-        """Public IP sent by the browser in the request body (Aries payload field `ip`)."""
-        if not isinstance(body, dict):
-            return ""
-        for k in ("ip", "IP", "Ip", "ip_address", "client_ip"):
-            v = clean_ip(body.get(k))
-            if v:
-                return v
-        return ""
-
-    def _login_ip(self, body):
-        """IP recorded for a login/signup: the browser-reported `ip` when valid, else the peer address."""
-        return self._payload_ip(body) or self._client_ip()
-
     def _client_ip(self):
         try:
             peer = self.client_address[0]
@@ -10371,12 +11459,13 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 xff = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
                 xri = (self.headers.get("X-Real-IP") or "").strip()
-                v = clean_ip(xff) or clean_ip(xri)
-                if v:
-                    return v
+                if xff:
+                    return xff[:64]
+                if xri:
+                    return xri[:64]
             except Exception:
                 pass
-        return clean_ip(peer) or peer
+        return peer
 
     def _account_profile_payload(self, conn, uid, token=None):
         u = conn.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
@@ -10545,105 +11634,6 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
 
-    # ---------- Service report / Script logs ----------
-    def api_account_service_report(self, user):
-        conn = db()
-        u = conn.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
-        plan = conn.execute("SELECT * FROM plans WHERE id=?", (u["plan_id"],)).fetchone() if u["plan_id"] else None
-        payments = [row_dict(r) for r in conn.execute("SELECT * FROM payments WHERE username=? ORDER BY id DESC LIMIT 50", (u["username"],)).fetchall()]
-        reqs = [row_dict(r) for r in conn.execute("SELECT * FROM plan_requests WHERE username=? ORDER BY id DESC LIMIT 50", (u["username"],)).fetchall()]
-        wtx = [row_dict(r) for r in conn.execute("SELECT * FROM wallet_transactions WHERE username=? ORDER BY id DESC LIMIT 20", (u["username"],)).fetchall()]
-        active_scripts = conn.execute("SELECT COUNT(*) FROM client_scripts WHERE user_id=? AND active=1", (u["id"],)).fetchone()[0]
-        allotted = conn.execute("SELECT COUNT(*) FROM client_scripts WHERE user_id=?", (u["id"],)).fetchone()[0]
-        tr = conn.execute("SELECT COUNT(*) n, COALESCE(SUM(pnl),0) p FROM trades WHERE username=?", (u["username"],)).fetchone()
-        ords = 0
-        try:
-            ords = conn.execute("SELECT COUNT(*) FROM orders WHERE username=?", (u["username"],)).fetchone()[0]
-        except Exception:
-            pass
-        logins = conn.execute("SELECT COUNT(*) FROM activity_logs WHERE user=? AND action LIKE 'Login%'", (u["name"] or u["username"],)).fetchone()[0]
-        today = datetime.strptime(TODAY, "%Y-%m-%d").date()
-        se = normalize_date(u["service_end"] or "")
-        try:
-            days_left = (datetime.strptime(se, "%Y-%m-%d").date() - today).days
-        except Exception:
-            days_left = -999
-        status = effective_client_status(u)
-        timeline = []
-        timeline.append({"date": u["created_at"], "type": "Account", "title": "Account created", "detail": "Registered as " + u["role"], "status": "Done"})
-        for p in payments:
-            timeline.append({"date": p.get("created_at"), "type": "Payment", "title": "%s — %s" % (p.get("plan_name") or "Plan", fmt_money_safe(p.get("amount"))),
-                             "detail": "%s · %s" % (p.get("gateway") or "gateway", p.get("gateway_payment_id") or p.get("gateway_order_id") or ""), "status": p.get("status")})
-        for r in reqs:
-            pl = conn.execute("SELECT name FROM plans WHERE id=?", (r.get("plan_id"),)).fetchone()
-            timeline.append({"date": r.get("created_at"), "type": "Plan Request", "title": (pl["name"] if pl else "Plan request"), "detail": (r.get("note") or "") + ((" · " + r.get("review_note")) if r.get("review_note") else ""), "status": r.get("status")})
-        for w in wtx[:10]:
-            timeline.append({"date": w.get("created_at"), "type": "Wallet", "title": ("+" if float(w.get("amount") or 0) >= 0 else "-") + fmt_money_safe(abs(float(w.get("amount") or 0))), "detail": w.get("note") or "", "status": "Posted"})
-        timeline.sort(key=lambda x: str(x.get("date") or ""), reverse=True)
-        conn.close()
-        info = {
-            "username": u["username"], "name": u["name"], "email": u["email"], "phone": u["phone"], "role": u["role"],
-            "plan_name": plan["name"] if plan else "—", "plan_price": float(plan["price"]) if plan else 0,
-            "plan_days": int(plan["duration_days"]) if plan else 0, "plan_category": (json.loads(plan["categories"] or "[]") if plan and plan["categories"] else []),
-            "account_type": u["account_type"], "created_at": u["created_at"], "service_end": se, "days_left": days_left, "status": status,
-            "live_trading": _live_trading_active(u), "wallet": float(u["wallet"] or 0),
-            "active_scripts": active_scripts, "allotted_scripts": allotted, "trades_count": tr["n"], "trades_pnl": round(tr["p"] or 0, 2),
-            "orders_count": ords, "login_count": logins,
-        }
-        return self._send(200, {"Status": True, "Data": info, "payments": payments, "plan_requests": reqs, "wallet_transactions": wtx,
-                                "timeline": timeline[:40]})
-
-    def api_account_script_logs(self, query, user):
-        conn = db()
-        logs = [row_dict(r) for r in conn.execute("SELECT * FROM user_script_logs WHERE username=? ORDER BY id DESC LIMIT 300", (user["username"],)).fetchall()]
-        scripts = []
-        for r in conn.execute("""SELECT cs.id AS csid, cs.active, cs.allotted_at, s.id AS sid, s.main_strategy, s.strategy, s.symbol, s.exchange, s.trading, s.task_status, s.config
-                                 FROM client_scripts cs JOIN scripts s ON s.id=cs.script_id JOIN users u ON u.id=cs.user_id WHERE u.username=? ORDER BY cs.id""", (user["username"],)).fetchall():
-            d = row_dict(r)
-            try:
-                cfg = json.loads(d.pop("config") or "{}")
-            except Exception:
-                cfg = {}
-            d["execution"] = cfg.get("trade_execution") or "Mock Trade"
-            d["target"] = cfg.get("target"); d["sl"] = cfg.get("sl"); d["qty"] = cfg.get("qty")
-            scripts.append(d)
-        conn.close()
-        acts = {}
-        for l in logs:
-            acts[l["action"]] = acts.get(l["action"], 0) + 1
-        return self._send(200, {"Status": True, "Data": logs, "scripts": scripts, "summary": {"logs": len(logs), "scripts": len(scripts), "active": sum(1 for s in scripts if s["active"]), "actions": acts}})
-
-    # ---------- Transaction requests / My Funds ----------
-    def api_account_tx_requests(self, query, user):
-        conn = db()
-        rows = [row_dict(r) for r in conn.execute("SELECT * FROM transaction_requests WHERE username=? ORDER BY id DESC LIMIT 100", (user["username"],)).fetchall()]
-        conn.close()
-        return self._send(200, {"Status": True, "Data": rows})
-
-    def api_account_tx_request_create(self, body, user):
-        rtype = str(body.get("request_type") or "Deposit").strip()
-        if rtype not in ("Deposit", "Withdraw", "Plan Upgrade", "Other"):
-            rtype = "Other"
-        try:
-            amount = float(body.get("amount") or 0)
-        except Exception:
-            amount = 0.0
-        if rtype in ("Deposit", "Withdraw") and amount <= 0:
-            return self._send(200, {"Status": False, "message": "Amount must be greater than 0"})
-        if amount < 0:
-            amount = 0.0
-        note = str(body.get("note") or "").strip()[:500]
-        now = _ist_now_s(0)
-        conn = db()
-        cur = conn.execute("INSERT INTO transaction_requests (username, request_type, amount, note, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
-                           (user["username"], rtype, round(amount, 2), note, "Pending", now, now))
-        rid = cur.lastrowid
-        conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
-                     (user["name"] or user["username"], user["role"].capitalize(), "Created %s request #%d (%s)" % (rtype, rid, fmt_money_safe(amount)), now))
-        conn.commit()
-        conn.close()
-        return self._send(200, {"Status": True, "message": "%s request submitted for admin approval" % rtype, "id": rid})
-
     def api_tx_requests_all(self, query, user):
         if user["role"] not in ("admin", "superadmin"):
             return self._send(403, {"Status": False, "message": "Admin privileges required"})
@@ -10687,140 +11677,6 @@ class Handler(BaseHTTPRequestHandler):
         conn.close()
         return self._send(200, {"Status": True, "message": "Request #%s %s" % (rid, status.lower())})
 
-    def api_account_funds(self, user):
-        conn = db()
-        u = conn.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
-        txns = [row_dict(r) for r in conn.execute("SELECT * FROM wallet_transactions WHERE username=? ORDER BY id DESC LIMIT 100", (user["username"],)).fetchall()]
-        reqs = [row_dict(r) for r in conn.execute("SELECT * FROM transaction_requests WHERE username=? ORDER BY id DESC LIMIT 25", (user["username"],)).fetchall()]
-        tr = conn.execute("SELECT COUNT(*) n, COALESCE(SUM(pnl),0) p FROM trades WHERE username=?", (user["username"],)).fetchone()
-        deposits = sum(float(t["amount"] or 0) for t in txns if float(t["amount"] or 0) > 0)
-        withdrawals = abs(sum(float(t["amount"] or 0) for t in txns if float(t["amount"] or 0) < 0))
-        conn.close()
-        return self._send(200, {"Status": True, "wallet": round(float(u["wallet"] or 0), 2), "transactions": txns, "requests": reqs,
-                                "summary": {"total_deposits": round(deposits, 2), "total_withdrawals": round(withdrawals, 2),
-                                            "trades_pnl": round(float(tr["p"] or 0), 2), "trades_count": int(tr["n"] or 0),
-                                            "pending_requests": sum(1 for r in reqs if r["status"] == "Pending")}})
-
-    # ---------- Copy trading + Master account ----------
-    def _master_stats_map(self, conn):
-        rows = conn.execute("""SELECT t.username, COUNT(*) n, COALESCE(SUM(t.pnl),0) pnl, COALESCE(AVG(CASE WHEN t.pnl > 0 THEN 100.0 ELSE 0.0 END),0) wr
-                               FROM trades t JOIN users u ON u.username=t.username WHERE u.role='user' GROUP BY t.username""").fetchall()
-        return {r["username"]: {"trades": int(r["n"]), "pnl": round(float(r["pnl"] or 0), 2), "win_rate": round(float(r["wr"] or 0), 1)} for r in rows}
-
-    def api_account_copy_trading(self, user):
-        conn = db()
-        stats = self._master_stats_map(conn)
-        masters_rows = conn.execute("SELECT username, name, email FROM users WHERE role='user' ORDER BY id").fetchall()
-        macc = {r["username"]: row_dict(r) for r in conn.execute("SELECT * FROM master_accounts").fetchall()}
-        fcount = {r["master_username"]: r["n"] for r in conn.execute("SELECT master_username, COUNT(*) n FROM copy_trading WHERE status='Active' GROUP BY master_username").fetchall()}
-        masters = []
-        for u in masters_rows:
-            st = stats.get(u["username"], {"trades": 0, "pnl": 0.0, "win_rate": 0.0})
-            if st["trades"] <= 0:
-                continue
-            ma = macc.get(u["username"]) or {}
-            masters.append({"username": u["username"], "name": ma.get("display_name") or u["name"] or u["username"],
-                            "trades": st["trades"], "pnl": st["pnl"], "win_rate": st["win_rate"],
-                            "is_master": bool(ma.get("enabled")), "fee_pct": float(ma.get("fee_pct") or 0),
-                            "bio": ma.get("bio") or "", "followers": int(fcount.get(u["username"], 0)), "is_self": u["username"] == user["username"]})
-        masters.sort(key=lambda x: (0 if x["is_master"] else 1, -x["pnl"]))
-        mine = []
-        for r in conn.execute("SELECT * FROM copy_trading WHERE follower_username=? ORDER BY id DESC", (user["username"],)).fetchall():
-            d = row_dict(r)
-            d["master_stats"] = stats.get(d["master_username"], {"trades": 0, "pnl": 0.0, "win_rate": 0.0})
-            mine.append(d)
-        conn.close()
-        return self._send(200, {"Status": True, "masters": masters, "my": mine, "summary": {
-            "masters": len([m for m in masters if m["is_master"]]), "available": len(masters),
-            "active": sum(1 for m in mine if m["status"] == "Active"), "allocated": round(sum(float(m["allocation"] or 0) for m in mine if m["status"] == "Active"), 2)}})
-
-    def api_account_copy_trading_save(self, body, user):
-        action = str(body.get("action") or "subscribe").lower()
-        conn = db()
-        if action == "stop":
-            conn.execute("DELETE FROM copy_trading WHERE follower_username=? AND master_username=?", (user["username"], body.get("master_username")))
-            conn.commit(); conn.close()
-            return self._send(200, {"Status": True, "message": "Copy trading stopped"})
-        master = str(body.get("master_username") or "").strip()
-        if not master or master == user["username"]:
-            conn.close(); return self._send(200, {"Status": False, "message": "Choose another trader to copy"})
-        target = conn.execute("SELECT username FROM users WHERE username=? AND role='user'", (master,)).fetchone()
-        if not target:
-            conn.close(); return self._send(200, {"Status": False, "message": "Master trader not found"})
-        try:
-            allocation = float(body.get("allocation") or 0)
-            multiplier = float(body.get("multiplier") or 1)
-        except Exception:
-            allocation, multiplier = 0, 1
-        if action in ("subscribe", "update"):
-            if allocation < 100:
-                conn.close(); return self._send(200, {"Status": False, "message": "Allocation must be at least ₹100"})
-            if allocation > 100000000:
-                conn.close(); return self._send(200, {"Status": False, "message": "Allocation is too large"})
-            if multiplier < 0.1 or multiplier > 5:
-                conn.close(); return self._send(200, {"Status": False, "message": "Multiplier must be between 0.1x and 5x"})
-            now = _ist_now_s(0)
-            ex = conn.execute("SELECT * FROM copy_trading WHERE follower_username=? AND master_username=?", (user["username"], master)).fetchone()
-            if ex:
-                conn.execute("UPDATE copy_trading SET allocation=?, multiplier=?, status='Active', updated_at=? WHERE id=?", (round(allocation, 2), multiplier, now, ex["id"]))
-                msg = "Copy trading updated"
-            else:
-                conn.execute("INSERT INTO copy_trading (follower_username, master_username, allocation, multiplier, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
-                             (user["username"], master, round(allocation, 2), multiplier, "Active", now, now))
-                msg = "Now copying @" + master
-            action_txt = "Subscribed to copy trading: @" + master
-        elif action in ("pause", "resume"):
-            st = "Paused" if action == "pause" else "Active"
-            conn.execute("UPDATE copy_trading SET status=?, updated_at=? WHERE follower_username=? AND master_username=?", (st, _ist_now_s(0), user["username"], master))
-            msg = "Copy trading " + st.lower(); action_txt = "Copy trading " + st.lower() + " for @" + master
-        else:
-            conn.close(); return self._send(200, {"Status": False, "message": "Unknown action"})
-        conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
-                     (user["name"] or user["username"], user["role"].capitalize(), action_txt, _ist_now_s(0)))
-        conn.commit(); conn.close()
-        return self._send(200, {"Status": True, "message": msg})
-
-    def api_account_master_get(self, user):
-        conn = db()
-        row = conn.execute("SELECT * FROM master_accounts WHERE username=?", (user["username"],)).fetchone()
-        if not row:
-            now = _ist_now_s(0)
-            conn.execute("INSERT INTO master_accounts (username, enabled, display_name, bio, max_followers, fee_pct, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
-                         (user["username"], 0, user["name"] or user["username"], "", 100, 0, now, now))
-            conn.commit()
-            row = conn.execute("SELECT * FROM master_accounts WHERE username=?", (user["username"],)).fetchone()
-        followers = []
-        for r in conn.execute("""SELECT c.*, u.name AS follower_name FROM copy_trading c LEFT JOIN users u ON u.username=c.follower_username WHERE c.master_username=? ORDER BY c.id DESC""", (user["username"],)).fetchall():
-            followers.append(row_dict(r))
-        stats = self._master_stats_map(conn).get(user["username"], {"trades": 0, "pnl": 0.0, "win_rate": 0.0})
-        conn.close()
-        return self._send(200, {"Status": True, "Data": row_dict(row), "followers": followers, "stats": stats,
-                                "summary": {"followers": len(followers), "active_followers": sum(1 for f in followers if f["status"] == "Active"),
-                                            "aum": round(sum(float(f["allocation"] or 0) for f in followers if f["status"] == "Active"), 2)}})
-
-    def api_account_master_save(self, body, user):
-        try:
-            enabled = 1 if str(body.get("enabled")).lower() in ("1", "true", "on", "yes") else 0
-            maxf = max(1, min(100000, int(float(body.get("max_followers") or 100))))
-            fee = max(0.0, min(50.0, float(body.get("fee_pct") or 0)))
-        except Exception:
-            return self._send(200, {"Status": False, "message": "Invalid numeric fields"})
-        display = str(body.get("display_name") or user["name"] or user["username"]).strip()[:80]
-        bio = str(body.get("bio") or "").strip()[:500]
-        conn = db()
-        now = _ist_now_s(0)
-        ex = conn.execute("SELECT username FROM master_accounts WHERE username=?", (user["username"],)).fetchone()
-        if ex:
-            conn.execute("UPDATE master_accounts SET enabled=?, display_name=?, bio=?, max_followers=?, fee_pct=?, updated_at=? WHERE username=?",
-                         (enabled, display, bio, maxf, fee, now, user["username"]))
-        else:
-            conn.execute("INSERT INTO master_accounts (username, enabled, display_name, bio, max_followers, fee_pct, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
-                         (user["username"], enabled, display, bio, maxf, fee, now, now))
-        conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
-                     (user["name"] or user["username"], user["role"].capitalize(), ("Enabled" if enabled else "Disabled") + " master account", now))
-        conn.commit(); conn.close()
-        return self._send(200, {"Status": True, "message": "Master account settings saved"})
-
     # ========================================================================
     # Auth: Signup + Subscription payments (Razorpay / manual UPI / free plan)
     # ========================================================================
@@ -10840,8 +11696,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"Status": False, "message": prob})
         if email and not EMAIL_RE.match(email):
             return self._send(200, {"Status": False, "message": "Enter a valid email address"})
-        ip = self._login_ip(body)
-        rl_key = "register:" + (self._client_ip() or "unknown")
+        ip = self._client_ip()
+        rl_key = "register:" + (ip or "unknown")
         cnt, retry = rate_limit_count(rl_key, 3600)
         if cnt >= 5:
             return self._send(429, {"Status": False, "status": False, "message": "Too many signup attempts. Try again in %d seconds." % retry, "retry_after": retry})
@@ -11432,7 +12288,6 @@ class Handler(BaseHTTPRequestHandler):
             conn.close()
             return self._send(404, {"Status": False, "message": "Script not found"})
         conn.execute("UPDATE client_scripts SET active=? WHERE id=?", (active, cid))
-        log_script_action(conn, row and user["username"] or user["username"], row["script_id"] if row else None, "Resumed" if active else "Paused", "Toggled from user dashboard")
         conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
                      (user["name"] or user["username"], user["role"].capitalize(),
                       ("Continued" if active else "Discontinued") + " a strategy script", _now(0)))
@@ -11466,7 +12321,6 @@ def ensure_migrations(conn):
                     ("signal_id", "INTEGER")])
     _add("signals", [("contract_symbol", "TEXT"), ("index_name", "TEXT"), ("trade_mode", "TEXT"), ("lots", "REAL"), ("lot_size", "REAL")])
     _add("sessions", [("expires_at", "TEXT"), ("last_seen", "TEXT"), ("ip", "TEXT")])
-    _add("activity_logs", [("ip", "TEXT")])
     _add("broker_accounts", [("broker_name", "TEXT"), ("userid", "TEXT"), ("api_key", "TEXT"), ("pwd", "TEXT"),
                              ("dob", "TEXT"), ("mobileno", "TEXT"), ("api_password", "TEXT"), ("auth_key", "TEXT"),
                              ("connected", "INTEGER DEFAULT 0"), ("connected_at", "TEXT"), ("created_at", "TEXT"),
@@ -11512,7 +12366,6 @@ def ensure_migrations(conn):
     # generate_charting_feed(conn)  # disabled — no demo feed auto-generation
     try:
         hash_all_plaintext_passwords(conn)
-        backfill_user_script_logs(conn)
         exp_s = _ist_now_s(_session_ttl_hours())
         conn.execute("UPDATE sessions SET expires_at=?, last_seen=?, created_at=COALESCE(NULLIF(created_at,''), ?) WHERE expires_at IS NULL OR expires_at=''", (exp_s, _ist_now_s(0), _ist_now_s(0)))
         for k, v in [("session_ttl_hours", "24"), ("login_max_attempts", "5"), ("login_lockout_seconds", "900"), ("reset_code_ttl_minutes", "15")]:
@@ -11527,6 +12380,10 @@ def ensure_migrations(conn):
     _add("panels", [("cash_fund", "REAL DEFAULT 100000"), ("lot", "INTEGER DEFAULT 1"), ("trade_count", "INTEGER DEFAULT 5"),
                     ("exit_day", "TEXT DEFAULT '15:15:00'"), ("as_status", "TEXT DEFAULT 'On'"), ("strategy_tag", "TEXT DEFAULT ''"),
                     ("segment", "TEXT DEFAULT 'NIFTY'"), ("running_trade_limit", "INTEGER DEFAULT 1")])
+    try:
+        sync_client_lots_from_charting(conn)
+    except Exception:
+        pass
     try:
         # seed SuperAdmin account (can manage admins, offers, permissions, branding, system settings)
         if not conn.execute("SELECT id FROM users WHERE role='superadmin' LIMIT 1").fetchone():
@@ -11606,6 +12463,14 @@ def main():
         pass
     try:
         _threading.Thread(target=_charting_bot_worker_loop, name="charting-bot-worker", daemon=True).start()
+    except Exception:
+        pass
+    try:
+        _threading.Thread(target=_trade_ltp_loop, name="trade-option-ltp", daemon=True).start()
+    except Exception:
+        pass
+    try:
+        _threading.Thread(target=_commodity_worker_loop, name="commodity-market-feed", daemon=True).start()
     except Exception:
         pass
     try:

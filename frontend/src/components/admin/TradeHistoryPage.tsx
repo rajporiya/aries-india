@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -14,12 +14,14 @@ import {
   FileSpreadsheet,
   FileText,
   Inbox,
+  Loader2,
+  LogOut,
   RotateCcw,
   ScrollText,
 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth'
-import { toast } from '@/stores/ui'
+import { confirmDialog, toast } from '@/stores/ui'
 import {
   cn,
   csvEscape,
@@ -28,13 +30,11 @@ import {
   fmtNum,
   istTodayStr,
   pnlCls,
-  shortDT,
   type Role,
 } from '@/lib/utils'
 import { exportPng, exportReportFile } from '@/lib/export'
 import { EmptyState, PageHeader } from '@/components/shared/PageHeader'
-import { KpiCard, KpiGrid, TagChip } from '@/components/shared/Primitives'
-import { Badge, type BadgeVariant } from '@/components/ui/badge'
+import { KpiCard, KpiGrid } from '@/components/shared/Primitives'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input, NativeSelect } from '@/components/ui/input'
@@ -67,48 +67,205 @@ interface ThCol {
 }
 
 const TH_COLS: ThCol[] = [
-  { key: 'contract', label: 'CONTRACT' },
-  { key: 'strategy', label: 'STRATEGY' },
-  { key: 'tag', label: 'TAG' },
-  { key: 'segment', label: 'SEGMENT' },
-  { key: 'user', label: 'USER', roles: ['admin', 'superadmin', 'subadmin'] },
-  { key: 'type', label: 'TYPE' },
-  { key: 'lots', label: 'LOTS', numeric: true },
-  { key: 'etime', label: 'ENTRY TIME' },
-  { key: 'eprice', label: 'ENTRY', numeric: true },
-  { key: 'xtime', label: 'EXIT TIME' },
-  { key: 'xprice', label: 'EXIT', numeric: true },
-  { key: 'live', label: 'LIVE PRICE', numeric: true },
-  { key: 'pnl', label: 'P&L', numeric: true },
-  { key: 'pnlpct', label: 'P&L %', numeric: true },
-  { key: 'mode', label: 'MODE / SOURCE' },
+  { key: 'symbol', label: 'Symbol' },
+  { key: 'user', label: 'User', roles: ['admin', 'superadmin', 'subadmin'] },
+  { key: 'etime', label: 'Entry Time' },
+  { key: 'xtime', label: 'Exit Time' },
+  { key: 'tag', label: 'Strategy Tag' },
+  { key: 'qty', label: 'Quantity', numeric: true },
+  { key: 'eprice', label: 'Entry Price', numeric: true },
+  { key: 'xprice', label: 'Exit Price', numeric: true },
+  { key: 'live', label: 'Live Price', numeric: true },
+  { key: 'pnl', label: 'PnL', numeric: true },
+  { key: 'type', label: 'Trade Type' },
+  { key: 'trade', label: 'Trade' },
+  { key: 'target', label: 'Target', numeric: true },
+  { key: 'sl', label: 'Stoploss', numeric: true },
 ]
 
-const TH_CSV_COLS = [
-  'Contract',
-  'Underlying',
-  'Segment',
-  'Lots',
-  'LotSize',
-  'Strategy',
-  'StrategyTag',
-  'Index',
-  'DataSource',
-  'Date',
-  'User',
-  'Family',
-  'Type',
-  'EntryTime',
-  'Entry',
-  'ExitTime',
-  'Exit',
-  'LivePrice',
-  'LivePnL',
-  'PnL',
-  'PnLPct',
-  'ExitReason',
-  'TradeExecution',
-]
+/** Plain number, max 2 decimals, trailing zeros removed, no thousands separators (e.g. 349.25, -1761.5, 0). */
+function fmtPlain(n: unknown, maxDecimals = 2): string {
+  const v = Number(n)
+  if (!Number.isFinite(v)) return '0'
+  return String(Number(v.toFixed(maxDecimals)))
+}
+
+/** Format date-time as 2026.12.24 14:44:08 (dots in date, full seconds). */
+function fmtDotDT(s: unknown): string {
+  if (!s) return '-'
+  return String(s).replace('T', ' ').replace(/-/g, '.').slice(0, 19)
+}
+
+function isTradeOpen(r: any): boolean {
+  return !r.ExitTime || r.ExitPrice === null || r.ExitPrice === undefined || r.ExitPrice === ''
+}
+
+function tradeStatusLabel(r: any): 'Open' | 'Close' {
+  return isTradeOpen(r) ? 'Open' : 'Close'
+}
+
+/** Target shown as an absolute price level (entry ± target points), matching the trade book screenshot. */
+function targetPriceOf(r: any): number {
+  if (isTradeOpen(r)) return 0
+  const entry = Number(r.EPrice || 0)
+  const raw = Number(r.Target || 0)
+  if (!(entry > 0) || !(raw > 0)) return 0
+  // Legacy/simulated rows already store an absolute level; bot/engine rows store point offsets.
+  if (raw > entry * 0.5) return Number(raw.toFixed(2))
+  const isBuy = String(r.TradeType || '').toUpperCase() === 'BUY'
+  return Number(Math.max(0, isBuy ? entry + raw : entry - raw).toFixed(2))
+}
+
+/** Stoploss shown as an absolute price level (entry ± stoploss points). */
+function slPriceOf(r: any): number {
+  if (isTradeOpen(r)) return 0
+  const entry = Number(r.EPrice || 0)
+  const raw = Number(r.SL ?? r.StopLoss ?? r.Stoploss ?? 0)
+  if (!(entry > 0) || !(raw > 0)) return 0
+  if (raw > entry * 0.5) return Number(raw.toFixed(2))
+  const isBuy = String(r.TradeType || '').toUpperCase() === 'BUY'
+  return Number(Math.max(0, isBuy ? entry - raw : entry + raw).toFixed(2))
+}
+
+/** Live option/contract price from the backend; "-" only when no price is available. */
+function livePriceOf(r: any): string {
+  const live = Number(r.LivePrice || 0)
+  return live > 0 ? fmtPlain(live) : '-'
+}
+
+interface TradeCellOpts {
+  /** User-only: open trades get an Exit button that closes at the live market price. */
+  canExitOpen?: boolean
+  exitingKey?: string | null
+  onExit?: (r: any) => void
+}
+
+/** Render one trade-book cell using the exact column headings from the reference trade history. */
+function renderTradeCell(r: any, key: string, rowNo: number, opts?: TradeCellOpts) {
+  switch (key) {
+    case 'sno':
+      return <TD className="text-[14px] font-semibold text-ink tabular-nums">{rowNo}</TD>
+    case 'symbol':
+      return (
+        <TD>
+          <b className="whitespace-nowrap text-[14.5px] font-extrabold text-ink">{r.Contract || r.Symbol || '—'}</b>
+        </TD>
+      )
+    case 'user':
+      return (
+        <TD>
+          <b className="text-[14px] text-ink">@{r.Username}</b>
+        </TD>
+      )
+    case 'etime':
+      return <TD className="whitespace-nowrap text-[13.5px] font-semibold text-ink2 tabular-nums">{fmtDotDT(r.ETime)}</TD>
+    case 'xtime':
+      return <TD className="whitespace-nowrap text-[13.5px] font-semibold text-ink2 tabular-nums">{fmtDotDT(r.ExitTime)}</TD>
+    case 'tag':
+      return (
+        <TD>
+          <b className="whitespace-nowrap text-[14px] text-ink">{r.StrategyTag || '—'}</b>
+        </TD>
+      )
+    case 'qty':
+      return <TD className="text-right text-[14px] font-bold text-ink tabular-nums">{fmtPlain(r.Quantity ?? r.Lots ?? 0)}</TD>
+    case 'eprice':
+      return <TD className="text-right text-[14px] font-semibold text-ink2 tabular-nums">{fmtPlain(r.EPrice)}</TD>
+    case 'xprice': {
+      const open = isTradeOpen(r)
+      const canExit = open && !!opts?.canExitOpen
+      if (canExit) {
+        const rowKey = String(r.id ?? r.PositionId ?? '')
+        const busy = opts?.exitingKey != null && opts.exitingKey === rowKey
+        return (
+          <TD className="text-right">
+            <Button
+              variant="dangerSoft"
+              size="xs"
+              disabled={busy}
+              title="Exit this trade at the current live market price"
+              onClick={() => opts?.onExit?.(r)}
+            >
+              {busy ? <Loader2 className="size-3 animate-spin" /> : <LogOut className="size-3" />}
+              {busy ? 'Exiting…' : 'Exit'}
+            </Button>
+          </TD>
+        )
+      }
+      return (
+        <TD className="text-right text-[14px] font-semibold text-ink2 tabular-nums">
+          {open ? '-' : fmtPlain(r.ExitPrice)}
+        </TD>
+      )
+    }
+    case 'live':
+      return <TD className="text-right text-[14px] font-semibold text-ink2 tabular-nums">{livePriceOf(r)}</TD>
+    case 'pnl':
+      return (
+        <TD className={cn('text-right text-[14px] font-bold tabular-nums', pnlCls(r.PnL))}>
+          {fmtPlain(r.PnL)}
+        </TD>
+      )
+    case 'type':
+      return (
+        <TD>
+          <b className={cn('text-[14px]', String(r.TradeType || '').toUpperCase() === 'BUY' ? 'text-green' : 'text-red')}>
+            {r.TradeType || '—'}
+          </b>
+        </TD>
+      )
+    case 'trade':
+      return (
+        <TD>
+          <b className="text-[14px] text-ink">{tradeStatusLabel(r)}</b>
+        </TD>
+      )
+    case 'target':
+      return <TD className="text-right text-[14px] font-bold text-ink tabular-nums">{fmtPlain(targetPriceOf(r))}</TD>
+    case 'sl':
+      return <TD className="text-right text-[14px] font-bold text-ink tabular-nums">{fmtPlain(slPriceOf(r))}</TD>
+    default:
+      return <TD>—</TD>
+  }
+}
+
+/** Raw cell value used for CSV / screenshot exports. */
+function tradeCell(r: any, key: string, index = 0): string | number {
+  switch (key) {
+    case 'sno':
+      return index
+    case 'symbol':
+      return String(r.Contract || r.Symbol || '')
+    case 'user':
+      return String(r.Username || '')
+    case 'etime':
+      return fmtDotDT(r.ETime)
+    case 'xtime':
+      return fmtDotDT(r.ExitTime)
+    case 'tag':
+      return String(r.StrategyTag || '')
+    case 'qty':
+      return Number(r.Quantity ?? r.Lots ?? 0)
+    case 'eprice':
+      return Number(r.EPrice || 0)
+    case 'xprice':
+      return isTradeOpen(r) ? Number(r.LivePrice || r.ExitPrice || 0) : Number(r.ExitPrice || 0)
+    case 'live':
+      return livePriceOf(r)
+    case 'pnl':
+      return Number(r.PnL || 0)
+    case 'type':
+      return String(r.TradeType || '')
+    case 'trade':
+      return tradeStatusLabel(r)
+    case 'target':
+      return targetPriceOf(r)
+    case 'sl':
+      return slPriceOf(r)
+    default:
+      return ''
+  }
+}
 
 const PAGE_SIZES = [50, 100, 250, 500]
 const DEFAULT_FROM = '2026-12-01'
@@ -138,38 +295,43 @@ interface ThFacets {
 
 const EMPTY_FACETS: ThFacets = { tags: [], lots: [], sources: [], indexes: [], segments: [] }
 
+function lotsCountOf(r: any): number {
+  if (r && r.LotsCount != null) return Number(r.LotsCount) || 0
+  const ls = Number((r && r.LotSize) || 1) || 1
+  const q = Number((r && r.Lots) || 0)
+  return ls > 0 ? q / ls : q
+}
+
 function keyVal(r: any, key: string): string | number {
   switch (key) {
-    case 'contract':
-      return String(r.Contract || '')
-    case 'strategy':
-      return String(r.Strategy || '')
-    case 'tag':
-      return String(r.StrategyTag || '')
-    case 'segment':
-      return String(r.Segment || '')
+    case 'symbol':
+      return String(r.Contract || r.Symbol || '')
     case 'user':
       return String(r.Username || '').toLowerCase()
-    case 'type':
-      return String(r.TradeType || '')
-    case 'lots':
-      return Number(r.Lots || 0)
     case 'etime':
       return String(r.ETime || '')
-    case 'eprice':
-      return Number(r.EPrice || 0)
     case 'xtime':
       return String(r.ExitTime || '')
+    case 'tag':
+      return String(r.StrategyTag || '')
+    case 'qty':
+      return Number(r.Quantity ?? r.Lots ?? 0)
+    case 'eprice':
+      return Number(r.EPrice || 0)
     case 'xprice':
       return Number(r.ExitPrice || 0)
     case 'live':
       return Number(r.LivePrice || 0)
     case 'pnl':
       return Number(r.PnL || 0)
-    case 'pnlpct':
-      return Number(r.PnLPct || 0)
-    case 'mode':
-      return String(r.TradeMode || '')
+    case 'type':
+      return String(r.TradeType || '')
+    case 'trade':
+      return tradeStatusLabel(r)
+    case 'target':
+      return targetPriceOf(r)
+    case 'sl':
+      return slPriceOf(r)
     default:
       return ''
   }
@@ -179,7 +341,7 @@ function filterRows(raw: any[], f: ThFilters, sortKey: string | null, sortDir: s
   let rows = (raw || []).slice()
   if (f.segment && f.segment !== 'ALL') rows = rows.filter((r) => r.Segment === f.segment)
   if (f.tag !== 'All') rows = rows.filter((r) => r.StrategyTag === f.tag)
-  if (f.lot !== 'All') rows = rows.filter((r) => Math.abs(Number(r.Lots || 0) - Number(f.lot)) < 1e-6)
+  if (f.lot !== 'All') rows = rows.filter((r) => Math.abs(lotsCountOf(r) - Number(f.lot)) < 1e-6)
   if (f.source !== 'All') rows = rows.filter((r) => r.DataSource === f.source)
   if (f.index !== 'All') rows = rows.filter((r) => r.IndexName === f.index)
   if (f.mode !== 'All') rows = rows.filter((r) => r.TradeMode === f.mode)
@@ -205,49 +367,19 @@ function pageWindow(page: number, pages: number): number[] {
   return nums
 }
 
-function thCsvRow(r: any): unknown[] {
-  return [
-    r.Contract,
-    r.Underlying || r.Symbol,
-    r.Segment,
-    r.Lots,
-    r.LotSize,
-    r.Strategy,
-    r.StrategyTag,
-    r.IndexName,
-    r.DataSource,
-    String(r.ETime || '').slice(0, 10),
-    r.Username,
-    r.MainStrategy,
-    r.TradeType,
-    r.ETime,
-    r.EPrice,
-    r.ExitTime,
-    r.ExitPrice,
-    r.LivePrice,
-    r.LivePnL,
-    r.PnL,
-    r.PnLPct,
-    r.ExitReason,
-    r.TradeExecution,
-  ]
-}
-
-function segBadgeVariant(seg: unknown): BadgeVariant {
-  const s = String(seg || '')
-  if (s.endsWith('_Option')) return 'indigo'
-  if (s === 'Cash') return 'teal'
-  return 'blue'
-}
-
 function modalIsOpen(): boolean {
   return !!document.querySelector('[data-slot="dialog-content"]')
 }
 
-export function TradeHistoryPage() {
+export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: boolean } = {}) {
   const role = ((useAuthStore((s) => s.user)?.role || 'user') as Role)
   const canSeeUsers = role !== 'user'
   const canFilterUsers = role === 'admin' || role === 'superadmin'
+  const pageSegs = commodityOnly ? (['MCX_Option', 'MCX_Future'] as const) : TH_SEGS
+  const pageTitle = commodityOnly ? 'Commodity Trade History' : 'Trade History'
+  const pageSub = commodityOnly
+    ? 'MCX India commodity trade book — real MCX futures / options, lots, live price, P&L overview and filters'
+    : 'Advanced trade book — real option / future / cash contracts, lots, live price, P&L overview, sortable columns and filters'
 
   const [users, setUsers] = useState<[string, string][]>([])
   const [raw, setRaw] = useState<any[]>([])
@@ -273,6 +405,7 @@ export function TradeHistoryPage() {
   const [pageSize, setPageSize] = useState(100)
   const [hideOverview, setHideOverview] = useState(false)
   const [liveStamp, setLiveStamp] = useState('')
+  const [exitingKey, setExitingKey] = useState<string | null>(null)
 
   const busyRef = useRef(false)
   const rawRef = useRef<any[]>([])
@@ -290,6 +423,8 @@ export function TradeHistoryPage() {
           Username: ['admin', 'superadmin'].includes(role) ? params.user || 'AllUser' : 'Admin',
           From_date: String(params.from || '').replace(/-/g, '.'),
           To_date: String(params.to || '').replace(/-/g, '.'),
+          CommodityOnly: commodityOnly ? 1 : 0,
+          ExcludeCommodity: commodityOnly ? 0 : 1,
         })
         if (!d || !d.Status) {
           if (!opts.silent) toast((d && d.message) || 'Failed to load trade history', 'error')
@@ -306,7 +441,7 @@ export function TradeHistoryPage() {
         if (!opts.silent) setLoaded(true)
       }
     },
-    [role],
+    [role, commodityOnly],
   )
 
   const loadDataRef = useRef(loadData)
@@ -339,7 +474,7 @@ export function TradeHistoryPage() {
       cancelled = true
       if (timer !== undefined) window.clearInterval(timer)
     }
-  }, [canFilterUsers])
+  }, [canFilterUsers, commodityOnly])
 
   // Facet defaults: clear a selection that no longer exists in the fresh facet list.
   useEffect(() => {
@@ -348,7 +483,7 @@ export function TradeHistoryPage() {
     setLot((cur) => (cur !== 'All' && !(f.lots || []).map(String).includes(String(cur)) ? 'All' : cur))
     setSource((cur) => (cur !== 'All' && !(f.sources || []).includes(cur) ? 'All' : cur))
     setIndex((cur) => (cur !== 'All' && !(f.indexes || []).includes(cur) ? 'All' : cur))
-    setSegment((cur) => (cur !== 'ALL' && !(TH_SEGS as readonly string[]).includes(cur) ? 'ALL' : cur))
+    setSegment((cur) => (cur !== 'ALL' && !(pageSegs as readonly string[]).includes(cur) ? 'ALL' : cur))
   }, [facets])
 
   const indexOptions = useMemo(() => {
@@ -368,7 +503,7 @@ export function TradeHistoryPage() {
   const segCounts = useMemo(() => {
     const rows = filterRows(raw, { ...filters, segment: 'ALL' }, null, '')
     const c: Record<string, number> = { ALL: rows.length }
-    TH_SEGS.forEach((s) => {
+    pageSegs.forEach((s) => {
       c[s] = 0
     })
     rows.forEach((r) => {
@@ -393,7 +528,7 @@ export function TradeHistoryPage() {
       const p = Number(r.PnL || 0)
       pnl += p
       livePnl += Number(r.LivePnL || 0)
-      lotsSum += Number(r.Lots || 0)
+      lotsSum += lotsCountOf(r)
       if (p > 0) wins++
       if (p < 0) losses++
       if (p > best) best = p
@@ -474,6 +609,40 @@ export function TradeHistoryPage() {
     }
   }
 
+  function handleExitTrade(r: any) {
+    if (role !== 'user') return
+    const pid = r?.PositionId
+    if (pid === null || pid === undefined || pid === '') {
+      toast('Open position not found for this trade', 'error')
+      return
+    }
+    const rowKey = String(r.id ?? pid)
+    const label = r.Contract || r.Symbol || 'this position'
+    confirmDialog(
+      'Exit trade at live market price?',
+      `Exit ${label} (${r.TradeType || ''} qty ${fmtPlain(r.Quantity ?? 0)}) at the current live market price?`,
+      async () => {
+        setExitingKey(rowKey)
+        try {
+          const d = await api<any>('/positions/close', 'POST', { id: pid })
+          if (d && d.Status) {
+            toast(d.message || 'Trade exited at live market price', 'success')
+            let res = await loadDataRef.current(appliedRef.current, { silent: true })
+            if (!res.ok) {
+              await new Promise((resolve) => setTimeout(resolve, 350))
+              res = await loadDataRef.current(appliedRef.current, { silent: true })
+            }
+          } else {
+            toast((d && d.message) || 'Failed to exit trade', 'error')
+          }
+        } finally {
+          setExitingKey(null)
+        }
+      },
+      'Exit Trade',
+    )
+  }
+
   function handleSort(key: string) {
     if (sortKey !== key) {
       setSortKey(key)
@@ -499,6 +668,8 @@ export function TradeHistoryPage() {
       from: applied.from,
       to: applied.to,
     }
+    if (commodityOnly) body.commodity_only = 1
+    else body.exclude_commodity = 1
     if (['admin', 'superadmin'].includes(role) && applied.user && applied.user !== 'AllUser') body.username = applied.user
     if (segment !== 'ALL') body.segment = segment
     if (tag !== 'All') body.strategy_tag = tag
@@ -515,9 +686,13 @@ export function TradeHistoryPage() {
       toast('No trades match the current filters', 'warn')
       return
     }
-    const csv = [TH_CSV_COLS.map(csvEscape).join(','), ...rows.map((r) => thCsvRow(r).map(csvEscape).join(','))].join('\n')
+    const cols = ['S.No', ...visibleCols.map((c) => c.label)]
+    const csv = [
+      cols.map(csvEscape).join(','),
+      ...rows.map((r, i) => ['sno', ...visibleCols.map((c) => c.key)].map((k, idx) => (k === 'sno' ? i + 1 : tradeCell(r, k, i + 1))).map(csvEscape).join(',')),
+    ].join('\n')
     const segLabel = segment === 'ALL' ? 'All' : segment
-    downloadTextFile(`TradeHistory_${segLabel}_${applied.to}.csv`, csv, 'text/csv;charset=utf-8')
+    downloadTextFile(`${commodityOnly ? 'CommodityTradeHistory' : 'TradeHistory'}_${segLabel}_${applied.to}.csv`, csv, 'text/csv;charset=utf-8')
     toast(`CSV exported (${rows.length} rows)`, 'success')
   }
 
@@ -529,7 +704,7 @@ export function TradeHistoryPage() {
     }
     const segLabel = segment === 'ALL' ? 'All' : segment
     const body = { ...currentFiltersBody(), format: fmt }
-    await exportReportFile(body, `TradeHistory_${segLabel}_${applied.to}.${fmt}`)
+    await exportReportFile(body, `${commodityOnly ? 'CommodityTradeHistory' : 'TradeHistory'}_${segLabel}_${applied.to}.${fmt}`)
   }
 
   function handleScreenshot() {
@@ -541,7 +716,7 @@ export function TradeHistoryPage() {
     const pnl = rows.reduce((a, r) => a + Number(r.PnL || 0), 0)
     const lp = rows.reduce((a, r) => a + Number(r.LivePnL || 0), 0)
     const wins = rows.filter((r) => Number(r.PnL) > 0).length
-    const title = 'Trade History — ' + (segment === 'ALL' ? 'All Segments' : segment)
+    const title = (commodityOnly ? 'Commodity Trade History — ' : 'Trade History — ') + (segment === 'ALL' ? (commodityOnly ? 'All MCX' : 'All Segments') : segment)
     const bits = [
       `${applied.from} → ${applied.to}`,
       `${rows.length} trades`,
@@ -554,54 +729,21 @@ export function TradeHistoryPage() {
     if (source !== 'All') bits.push('Source ' + source)
     if (index !== 'All') bits.push('Index ' + index)
     if (mode !== 'All') bits.push('Mode ' + mode)
-    const cols = [
-      '#',
-      'Contract',
-      'Segment',
-      'Lots',
-      'Strategy',
-      'Tag',
-      'Type',
-      'Entry Time',
-      'Entry',
-      'Exit Time',
-      'Exit',
-      'Live Price',
-      'Live PnL',
-      'PnL',
-      'PnL %',
-      'Mode',
-      'Source',
-    ]
-    const showUser = canSeeUsers
-    if (showUser) cols.splice(3, 0, 'User')
+    const cols = ['S.No', ...visibleCols.map((c) => c.label)]
     const lines = ['## P/L Overview', bits.join('   |   '), '', cols.join(' | '), '-'.repeat(126)]
     rows.slice(0, 320).forEach((r, i) => {
       const row: unknown[] = [
         i + 1,
-        r.Contract,
-        r.Segment,
-        r.Lots,
-        r.Strategy,
-        r.StrategyTag,
-        r.TradeType,
-        String(r.ETime || '').slice(0, 16),
-        fmtNum(r.EPrice),
-        String(r.ExitTime || '').slice(5, 16),
-        fmtNum(r.ExitPrice),
-        fmtNum(r.LivePrice),
-        fmtNum(r.LivePnL),
-        fmtNum(r.PnL),
-        Number(r.PnLPct || 0).toFixed(2) + '%',
-        r.TradeMode,
-        r.DataSource,
+        ...visibleCols.map((c) => {
+          const v = tradeCell(r, c.key, i + 1)
+          return typeof v === 'number' ? fmtPlain(v) : v
+        }),
       ]
-      if (showUser) row.splice(3, 0, '@' + r.Username)
       lines.push(row.join(' | '))
     })
     if (rows.length > 320) lines.push(`... ${rows.length - 320} more rows — use PDF/Excel export for the complete list`)
     const segLabel = segment === 'ALL' ? 'All' : segment
-    exportPng(title, bits.slice(0, 4).join(' · '), lines, `TradeHistory_${segLabel}_${applied.to}.png`)
+    exportPng(title, bits.slice(0, 4).join(' · '), lines, `${commodityOnly ? 'CommodityTradeHistory' : 'TradeHistory'}_${segLabel}_${applied.to}.png`)
   }
 
   const headerActions = (
@@ -629,20 +771,20 @@ export function TradeHistoryPage() {
     return (
       <>
         <PageHeader
-          title="Trade History"
-          crumb="Trade History"
-          sub="Advanced trade book — real option / future / cash contracts, lots, live price, P&L overview, sortable columns and filters"
+          title={pageTitle}
+          crumb={pageTitle}
+          sub={pageSub}
         />
         <div className="rounded-[14px] border border-line bg-card p-10 text-center text-xs text-muted shadow-card">
-          Loading trade history…
+          Loading {commodityOnly ? 'commodity trade history' : 'trade history'}…
         </div>
       </>
     )
   }
 
   const segItems = [
-    { key: 'ALL', label: 'All Segments', count: segCounts.ALL || 0 },
-    ...TH_SEGS.map((sg) => ({ key: sg, label: sg, count: segCounts[sg] || 0 })),
+    { key: 'ALL', label: commodityOnly ? 'All MCX' : 'All Segments', count: segCounts.ALL || 0 },
+    ...pageSegs.map((sg) => ({ key: sg, label: sg, count: segCounts[sg] || 0 })),
   ]
 
   const tagOptions: [string, string][] = [
@@ -670,13 +812,18 @@ export function TradeHistoryPage() {
 
   const sortedCol = sortKey && sortDir ? TH_COLS.find((c) => c.key === sortKey) : null
   const pagerNums = pageWindow(safePage, totalPages)
+  const cellOpts: TradeCellOpts = {
+    canExitOpen: role === 'user',
+    exitingKey,
+    onExit: handleExitTrade,
+  }
 
   return (
     <>
       <PageHeader
-        title="Trade History"
-        crumb="Trade History"
-        sub="Advanced trade book — real option / future / cash contracts, lots, live price, P&L overview, sortable columns and filters"
+        title={pageTitle}
+        crumb={pageTitle}
+        sub={pageSub}
         actions={headerActions}
       />
 
@@ -858,7 +1005,7 @@ export function TradeHistoryPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line2 px-4 py-3">
           <div className="min-w-0">
             <b className="text-[13.5px] font-extrabold text-ink">
-              Trade Book{' '}
+              {commodityOnly ? 'Commodity Trade Book' : 'Trade Book'}{' '}
               <span className="text-[11.5px] font-medium text-muted">
                 ({stats.total} rows · {applied.from} → {applied.to}
                 {activeBits.length ? ' · ' + activeBits.join(' · ') : ''})
@@ -896,10 +1043,15 @@ export function TradeHistoryPage() {
         </div>
 
         <TableWrap className="thin-scrollbar max-h-[720px] rounded-none border-0 shadow-none">
-          <Table className={canSeeUsers ? 'min-w-[1780px]' : 'min-w-[1660px]'}>
+          <Table className={cn('[&_td]:py-[11px] [&_th]:py-3', canSeeUsers ? 'min-w-[1820px]' : 'min-w-[1700px]')}>
             <THead>
               <TR className="hover:bg-transparent">
-                <TH className="sticky top-0 z-[2]">#</TH>
+                <TH
+                  className="sticky top-0 z-[2] select-none font-bold"
+                  style={{ backgroundColor: '#08bcd4', color: '#ffffff', textTransform: 'none', letterSpacing: '0', fontSize: '14px' }}
+                >
+                  S.No
+                </TH>
                 {visibleCols.map((c) => {
                   const active = sortKey === c.key && !!sortDir
                   return (
@@ -907,22 +1059,25 @@ export function TradeHistoryPage() {
                       key={c.key}
                       onClick={() => handleSort(c.key)}
                       title={`Sort by ${c.label} — ascending / descending / reset`}
-                      className={cn(
-                        'sticky top-0 z-[2] cursor-pointer select-none hover:bg-line/70 hover:text-teal-d',
-                        c.numeric && 'text-right',
-                        active && 'text-teal-d',
-                      )}
+                      className={cn('sticky top-0 z-[2] cursor-pointer select-none font-bold', c.numeric && 'text-right')}
+                      style={{
+                        backgroundColor: active ? '#069bb0' : '#08bcd4',
+                        color: '#ffffff',
+                        textTransform: 'none',
+                        letterSpacing: '0',
+                        fontSize: '14px',
+                      }}
                     >
                       <span className={cn('inline-flex items-center gap-1', c.numeric && 'justify-end')}>
                         {c.label}
                         {active ? (
                           sortDir === 'asc' ? (
-                            <ArrowUp className="size-2.5 text-teal" />
+                            <ArrowUp className="size-2.5 text-white" />
                           ) : (
-                            <ArrowDown className="size-2.5 text-teal" />
+                            <ArrowDown className="size-2.5 text-white" />
                           )
                         ) : (
-                          <ArrowUpDown className="size-2.5 opacity-40" />
+                          <ArrowUpDown className="size-2.5 text-white opacity-60" />
                         )}
                       </span>
                     </TH>
@@ -936,7 +1091,7 @@ export function TradeHistoryPage() {
                   <td colSpan={visibleCols.length + 1}>
                     <EmptyState
                       icon={<Inbox />}
-                      title="No trades match these filters"
+                      title={commodityOnly ? 'No commodity trades match these filters' : 'No trades match these filters'}
                       sub="Try another segment tab, clear a filter or click Reset Filters."
                     />
                   </td>
@@ -944,73 +1099,12 @@ export function TradeHistoryPage() {
               ) : (
                 pageRows.map((r, i) => {
                   const globalIndex = (safePage - 1) * pageSize + i + 1
-                  const live = Number(r.LivePrice)
-                  const entry = Number(r.EPrice)
-                  const liveCls = live > entry ? 'text-green' : live < entry ? 'text-red' : ''
-                  const lotSub = Number(r.LotSize || 1) > 1 ? `× ${fmtNum(r.LotSize, 0)}` : 'unit'
-                  const livePnl = Number(r.LivePnL || 0)
                   return (
                     <TR key={r.id ?? globalIndex} className="align-middle">
-                      <TD className="text-muted">{globalIndex}</TD>
-                      <TD>
-                        <b className="font-mono text-[11.8px] font-extrabold text-ink">{r.Contract || r.Symbol}</b>
-                        {r.IsTest ? (
-                          <Badge variant="indigo" className="ml-1 px-1.5 py-0 text-[9px]">
-                            TEST
-                          </Badge>
-                        ) : null}
-                        <div className="text-[11px] text-muted">
-                          {r.Underlying || r.Symbol || ''} · {r.Exchange || ''}
-                          {r.ExitReason ? ' · ' + r.ExitReason : ''}
-                        </div>
-                      </TD>
-                      <TD>
-                        <b className="text-ink">{r.Strategy}</b>
-                        <div className="text-[11px] text-muted">
-                          {r.MainStrategy || ''}
-                          {r.GroupN ? ' · ' + r.GroupN : ''}
-                        </div>
-                      </TD>
-                      <TD>
-                        <TagChip>{r.StrategyTag || '—'}</TagChip>
-                      </TD>
-                      <TD>
-                        <Badge variant={segBadgeVariant(r.Segment)}>{r.Segment || '—'}</Badge>
-                      </TD>
-                      {canSeeUsers && (
-                        <TD>
-                          <b className="text-ink">@{r.Username}</b>
-                        </TD>
-                      )}
-                      <TD>
-                        <Badge variant={r.TradeType === 'BUY' ? 'green' : 'red'}>{r.TradeType}</Badge>
-                      </TD>
-                      <TD className="text-right">
-                        <b className="text-ink">{fmtNum(r.Lots, 0)}</b>
-                        <div className="text-[11px] text-muted">{lotSub}</div>
-                      </TD>
-                      <TD className="whitespace-nowrap text-[11.5px]">{shortDT(r.ETime)}</TD>
-                      <TD className="text-right tabular-nums">{fmtNum(r.EPrice)}</TD>
-                      <TD className="whitespace-nowrap text-[11.5px]">{shortDT(r.ExitTime)}</TD>
-                      <TD className="text-right tabular-nums">{fmtNum(r.ExitPrice)}</TD>
-                      <TD className="text-right tabular-nums">
-                        <b className={liveCls}>{fmtNum(r.LivePrice)}</b>
-                        <div className={cn('text-[11px]', pnlCls(livePnl))}>
-                          {livePnl >= 0 ? '+' : ''}
-                          {fmtMoney(livePnl)}
-                        </div>
-                      </TD>
-                      <TD className={cn('text-right tabular-nums', pnlCls(r.PnL))}>
-                        <b>{fmtMoney(r.PnL)}</b>
-                      </TD>
-                      <TD className={cn('text-right tabular-nums', pnlCls(r.PnLPct))}>
-                        {Number(r.PnLPct) >= 0 ? '+' : ''}
-                        {Number(r.PnLPct || 0).toFixed(2)}%
-                      </TD>
-                      <TD>
-                        <Badge variant={r.TradeMode === 'Live' ? 'green' : 'amber'}>{r.TradeMode}</Badge>
-                        <div className="text-[11px] text-muted">{r.DataSource || '—'}</div>
-                      </TD>
+                      {renderTradeCell(r, 'sno', globalIndex, cellOpts)}
+                      {visibleCols.map((c) => (
+                        <Fragment key={c.key}>{renderTradeCell(r, c.key, globalIndex, cellOpts)}</Fragment>
+                      ))}
                     </TR>
                   )
                 })
