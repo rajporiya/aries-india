@@ -8,23 +8,28 @@ Run (from the project root):
     python backend/server.py                 # http://localhost:8000
     python backend/server.py --reset         # wipe aries.db and reseed demo data
     python backend/server.py --port 8080
-Demo logins:
-    admin    / admin123      (Admin)
-    subadmin / subadmin123   (SubAdmin - Rahul Sharma)
-    user     / user123       (User - Demo Client)
+
+Initial panel accounts are created with random passwords on first run
+(or read from ADMIN_PASSWORD / SUBADMIN_PASSWORD / SUPERADMIN_PASSWORD).
 """
 from __future__ import annotations
 
 import json
+import math
 import os
 import random
 import re
 import secrets
 import sys
 import urllib.parse
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from sqlite3 import connect
+
+try:
+    import increnzo_engine as _inc
+except Exception:
+    _inc = None
 
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 BASE_DIR = os.path.dirname(BACKEND_DIR)  # project root (frontend/, public/, run.bat)
@@ -276,6 +281,61 @@ CREATE TABLE IF NOT EXISTS charting_settings (
     symbol_lots TEXT DEFAULT '{}', exit_day TEXT DEFAULT 'Intraday', fund REAL DEFAULT 0,
     created_at TEXT, updated_at TEXT, UNIQUE(username, segment)
 );
+CREATE TABLE IF NOT EXISTS inc_strategies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL, segment TEXT DEFAULT 'O',
+    description TEXT DEFAULT '', max_lots INTEGER DEFAULT 0, amount REAL DEFAULT 0, amount_month REAL DEFAULT 0,
+    amount_quarterly REAL DEFAULT 0, amount_half_yearly REAL DEFAULT 0, amount_yearly REAL DEFAULT 0,
+    active INTEGER DEFAULT 1, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS inc_services (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL, instrument_token TEXT DEFAULT '',
+    exch_seg TEXT DEFAULT 'NFO', lotsize INTEGER DEFAULT 1, segment TEXT DEFAULT 'O', active INTEGER DEFAULT 1,
+    created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS inc_allocations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, service_name TEXT NOT NULL,
+    strategy_names TEXT DEFAULT '[]', lot_size INTEGER DEFAULT 1, order_type TEXT DEFAULT '2', product_type TEXT DEFAULT '2',
+    active_status TEXT DEFAULT '1', group_qty INTEGER DEFAULT 0, segment TEXT DEFAULT 'O',
+    created_at TEXT, updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS inc_signals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, sig_uid TEXT UNIQUE, strategy TEXT, symbol TEXT, trade_symbol TEXT,
+    type TEXT, price REAL DEFAULT 0, mt4_price REAL DEFAULT 0, qty_percent REAL DEFAULT 100,
+    exchange TEXT DEFAULT 'NFO', option_type TEXT DEFAULT '', strike TEXT DEFAULT '', expiry TEXT DEFAULT '',
+    segment TEXT DEFAULT 'O', token TEXT DEFAULT '', lot_size INTEGER DEFAULT 1, exit_status TEXT DEFAULT '-',
+    target REAL DEFAULT 0, stop_loss REAL DEFAULT 0, tsl REAL DEFAULT 0, price_type TEXT DEFAULT 'Manual',
+    username TEXT DEFAULT 'admin', created_at TEXT, dt_epoch INTEGER DEFAULT 0, source TEXT DEFAULT 'Desk',
+    rule_name TEXT DEFAULT '', processed INTEGER DEFAULT 0, note TEXT DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS inc_signal_results (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, signal_uid TEXT, signal_id INTEGER, username TEXT, strategy TEXT,
+    trade_symbol TEXT, signal_type TEXT, action TEXT, qty INTEGER DEFAULT 0, lots INTEGER DEFAULT 0,
+    price REAL DEFAULT 0, order_type TEXT DEFAULT '', product_type TEXT DEFAULT '', reason TEXT DEFAULT '',
+    status TEXT DEFAULT 'PAPER', created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS inc_tranches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, strategy TEXT, trade_symbol TEXT, symbol TEXT,
+    side TEXT, qty INTEGER DEFAULT 0, qty_remaining INTEGER DEFAULT 0, price REAL DEFAULT 0,
+    entry_time TEXT, signal_id TEXT, signal_type TEXT, target REAL DEFAULT 0, stop_loss REAL DEFAULT 0,
+    tsl REAL DEFAULT 0, lotsize INTEGER DEFAULT 1, lots INTEGER DEFAULT 1, status TEXT DEFAULT 'OPEN',
+    exit_price REAL, exit_time TEXT, exit_status TEXT DEFAULT '', pnl_points REAL DEFAULT 0, pnl REAL DEFAULT 0,
+    created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS inc_rule_strategies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, strategy_name TEXT DEFAULT '', symbol TEXT DEFAULT 'NIFTY',
+    exchange TEXT DEFAULT 'NFO', timeframe TEXT DEFAULT '5M', side TEXT DEFAULT 'BUY', condition TEXT DEFAULT '',
+    condition_array TEXT DEFAULT '[]', indicator TEXT DEFAULT 'MA', price_source TEXT DEFAULT 'close',
+    period TEXT DEFAULT '1', inside_indicator TEXT DEFAULT 'EMA', buffer_value TEXT DEFAULT '2', offset TEXT DEFAULT '0',
+    target REAL DEFAULT 0, stoploss REAL DEFAULT 0, tsl REAL DEFAULT 0, entry_time TEXT DEFAULT '', exit_time TEXT DEFAULT '',
+    notrade_time TEXT DEFAULT '', number_of_trade INTEGER DEFAULT 0, max_profit REAL DEFAULT 0, max_loss REAL DEFAULT 0,
+    active INTEGER DEFAULT 1, state_json TEXT DEFAULT '{}', created_by TEXT, created_at TEXT, updated_at TEXT,
+    last_candle_ts TEXT DEFAULT '', last_signal_at TEXT DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS inc_candles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, rule_id INTEGER, symbol TEXT, timeframe TEXT, bucket_ts INTEGER,
+    open REAL DEFAULT 0, high REAL DEFAULT 0, low REAL DEFAULT 0, close REAL DEFAULT 0, volume REAL DEFAULT 0,
+    updated_at TEXT, UNIQUE(rule_id, symbol, timeframe, bucket_ts)
+);
 """
 
 
@@ -292,7 +352,7 @@ DEFAULT_STRATEGY_TAGS = [
     "ARIESOPTION(Stock)", "MCXTrendForce", "EMAX", "BankNiftyScalper", "Scalping-Synex",
     "Priceactionscalping", "StockPulse", "TRENDINGSCALP", "TradeReactor", "StrikeZoneAI",
     "BNOPTIONHUNTER", "Thewheel", "ADIndex", "ABPHOENIX", "Alphasignal", "brahmashtra",
-    "ARIESPLUS", "AREISMARVO", "ARIESFBO", "ARIESRETESTPRO",
+    "ARIESPLUS", "AREISMARVO", "ARIESFBO", "ARIESRETESTPRO", "Increnzo_Strategy",
 ]
 
 # Complete built-in strategy catalog shown on Admin -> Strategy Today even when no bot
@@ -342,12 +402,13 @@ def seed():
         conn.execute("INSERT INTO plans (name, price, duration_days, categories, description) VALUES (?,?,?,?,?)",
                      (p[0], p[1], p[2], json.dumps(p[3]), p[4]))
 
+    # admin + subadmin login accounts (SuperAdmin is created by ensure_migrations).
+    # No demo clients or extra demo subadmins are seeded — create them dynamically from the panel.
+    # No static passwords: each seeded account gets a random (or env-provided) initial password.
     users = [
-        # admin + subadmin login accounts (SuperAdmin is created by ensure_migrations).
-        # No demo clients or extra demo subadmins are seeded — create them dynamically from the panel.
-        ("admin", "admin123", "Admin User", "admin", "admin@ariesindia.in", "9000000001", None, None, None, None, 0, None, 124500, _now(90)),
-        ("subadmin", "subadmin123", "Rahul Sharma", "subadmin", "rahul@ariesindia.in", "9000000002", None, None, None, None, 0, None, 45000, _now(80)),
-    ]  # seeded default-password accounts are forced to change password on first login (must_change_password=1)
+        ("admin", bootstrap_password("admin", "ADMIN_PASSWORD"), "Admin User", "admin", "admin@ariesindia.in", "9000000001", None, None, None, None, 0, None, 124500, _now(90)),
+        ("subadmin", bootstrap_password("subadmin", "SUBADMIN_PASSWORD"), "Rahul Sharma", "subadmin", "rahul@ariesindia.in", "9000000002", None, None, None, None, 0, None, 45000, _now(80)),
+    ]  # seeded accounts are forced to change password on first login (must_change_password=1)
     for u in users:
         conn.execute("""INSERT INTO users (username,password,name,role,email,phone,subadmin_id,plan_id,account_type,service_end,live_trading,ip_address,wallet,created_at,must_change_password)
                         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)""", u)
@@ -565,6 +626,25 @@ def password_problem(pw):
     return ""
 
 
+def generate_temp_password(length=12):
+    """Cryptographically random temporary password containing letters and digits."""
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
+    while True:
+        pw = "".join(secrets.choice(alphabet) for _ in range(length))
+        if re.search(r"[A-Za-z]", pw) and re.search(r"[0-9]", pw):
+            return pw
+
+
+def bootstrap_password(username, env_var):
+    """Initial password for a seeded account: env var if set, else a random one."""
+    env_pw = str(os.environ.get(env_var) or "").strip()
+    if env_pw:
+        return env_pw
+    pw = generate_temp_password(12)
+    print("  Generated initial password for %s: %s  (must be changed on first login)" % (username, pw))
+    return pw
+
+
 def valid_date_str(s):
     s = str(s or "").strip()
     if not re.match(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", s):
@@ -608,7 +688,12 @@ def log_activity(user, role, action):
 
 
 def normalize_date(s: str) -> str:
-    return (s or "").replace(".", "-").replace("/", "-")[:10]
+    t = (s or "").strip().replace(".", "-").replace("/", "-")[:10]
+    # Accept DD-MM-YYYY (frontend Trade History sends 25.12.2026) and convert to ISO.
+    m = re.match(r"^(\d{2})-(\d{2})-(\d{4})$", t)
+    if m:
+        t = "%s-%s-%s" % (m.group(3), m.group(2), m.group(1))
+    return t
 
 
 def parse_dt(s: str):
@@ -1871,6 +1956,599 @@ def build_commodity_market_payload():
         payload["stale"] = True
         payload["message"] = "Showing last cached MCX prices (" + (str(last_error) if last_error else "refresh pending") + ")"
     return payload
+
+
+# ============================================================================
+# Increnzo-style Signal Copy & Rule Strategy engine (ported as-is)
+#  - inc_* tables persist strategies, services, allocations, signals, tranches,
+#    order intents and rule strategies.
+#  - Signal Copy: desk LE/SE/LX/SX signals are matched to active client
+#    allocations; FIFO tranche entries/exits create paper order intents and
+#    closed trades in the normal Trade History.
+#  - Rule Builder: condition strategies (EMA/SMA/RSI/ATR + OHLCV, comparators,
+#    AND/OR) evaluate live candles, target/SL/TSL and time limits, and emit
+#    LE/SE/LX/SX signals into the same engine.
+# ============================================================================
+_INC_TIMEFRAME_SECS = {"1M": 60, "1m": 60, "3M": 180, "5M": 300, "15M": 900, "30M": 1800, "1H": 3600, "1D": 86400,
+                       "1MIN": 60, "5MIN": 300, "15MIN": 900, "30MIN": 1800, "60MIN": 3600, "D": 86400, "DAY": 86400}
+_INC_LOT_FALLBACK = {"NIFTY": 65, "BANKNIFTY": 30, "FINNIFTY": 60, "MIDCPNIFTY": 120, "SENSEX": 20, "BANKEX": 30}
+
+
+def _inc_segment_compatible(a, b):
+    a = str(a or "").strip().upper()
+    b = str(b or "").strip().upper()
+    if not a or not b or a == b:
+        return True
+    opt = {"O", "OPTION", "NSE_OPTION", "BSE_OPTION", "MCX_OPTION"}
+    fut = {"F", "FUT", "FUTURE", "NSE_FUTURE", "BSE_FUTURE", "MCX_FUTURE"}
+    if a in opt and b in opt:
+        return True
+    if a in fut and b in fut:
+        return True
+    return False
+
+
+def _inc_seed_data(conn=None):
+    own = conn is None
+    if own:
+        conn = db()
+    now_s = ist_now().strftime("%Y-%m-%d %H:%M:%S")
+    tiers = [
+        ("INDEX PLUS", "BASIC SERVICES FOR NIFTY AND BANKNIFTY MAX 2 LOT .", 2),
+        ("INDEX PRIME", "PRIMIUM SERVICES FOR MODERATE-RISK CLIENTS NIFTY BANKNIFTY AND SENSEX MAXIMUM CAPICITY 5 LOT", 5),
+        ("INDEX ELITE", "HNI SERVICES FOR HIGH-RISK CLIENTS NIFTY BANKNIFTY FIN NIFTY AND SENSEX MAXIMUM CAPICITY 10 LOT .", 10),
+    ]
+    for name, desc, max_lots in tiers:
+        if not conn.execute("SELECT id FROM inc_strategies WHERE name=?", (name,)).fetchone():
+            conn.execute("INSERT INTO inc_strategies (name,segment,description,max_lots,active,created_at) VALUES (?,?,?,?,?,?)",
+                         (name, "O", desc, max_lots, 1, now_s))
+    services = [
+        ("NIFTY", "58335", "NFO", 65), ("BANKNIFTY", "35003", "NFO", 30), ("FINNIFTY", "35004", "NFO", 60),
+        ("MIDCPNIFTY", "35005", "NFO", 120), ("SENSEX", "BFO", "BFO", 20), ("BANKEX", "BFO", "BFO", 30),
+        ("CRUDEOIL", "MCX", "MCX", 100), ("GOLD", "MCX", "MCX", 100), ("SILVER", "MCX", "MCX", 30),
+        ("NATURALGAS", "MCX", "MCX", 1250), ("COPPER", "MCX", "MCX", 2500), ("ZINC", "MCX", "MCX", 5000),
+    ]
+    for nm, tok, exch, lots in services:
+        if not conn.execute("SELECT id FROM inc_services WHERE name=?", (nm,)).fetchone():
+            conn.execute("INSERT INTO inc_services (name,instrument_token,exch_seg,lotsize,segment,active,created_at) VALUES (?,?,?,?,?,?,?)",
+                         (nm, tok, exch, lots, "O", 1, now_s))
+    if _inc is not None:
+        if not conn.execute("SELECT id FROM inc_rule_strategies WHERE name=?", ("EMA-20 + RSI Momentum",)).fetchone():
+            items = [
+                {"start_bracket": [], "first_element": {"source": "close", "offset": "0"}, "comparators": ">",
+                 "second_element": {"source": "ema20", "offset": "0"}, "and_or_operator": "and", "end_bracket": []},
+                {"start_bracket": [], "first_element": {"source": "rsi14", "offset": "0"}, "comparators": ">",
+                 "second_element": {"source": "number", "offset": "52"}, "and_or_operator": "", "end_bracket": []},
+            ]
+            condition = _inc.build_condition_text([_inc.ConditionItem.from_dict(x) for x in items], "data.", False)
+            conn.execute("""INSERT INTO inc_rule_strategies
+                (name,strategy_name,symbol,exchange,timeframe,side,condition,condition_array,indicator,price_source,period,
+                 inside_indicator,buffer_value,offset,target,stoploss,tsl,entry_time,exit_time,notrade_time,number_of_trade,
+                 max_profit,max_loss,active,state_json,created_by,created_at,updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                         ("EMA-20 + RSI Momentum", "INDEX PLUS", "NIFTY", "NFO", "5M", "BUY", condition,
+                          json.dumps(items), "EMA", "close", "20", "EMA", "2", "0", 24, 12, 8, "09:15", "15:15", "14:45",
+                          3, 800, 400, 0, "{}", "system", now_s, now_s))
+    try:
+        _sync_increnzo_scripts(conn)
+    except Exception:
+        pass
+    if own:
+        conn.commit()
+        conn.close()
+
+
+INCRENZO_FAMILY = "Increnzo_Strategy"
+
+
+def _sync_increnzo_scripts(conn):
+    """Mirror Increnzo rule strategies into the scripts table so they appear in
+    Strategy Today / Strategy Win Rate under the Increnzo_Strategy family and can
+    be allotted to clients from Add / Edit Client."""
+    now_s = ist_now().strftime("%Y-%m-%d %H:%M:%S")
+    rules = conn.execute("SELECT * FROM inc_rule_strategies ORDER BY id").fetchall()
+    keep_ids = []
+    for rule in rules:
+        rid = rule["id"]
+        cfg = {
+            "strategy": rule["name"],
+            "strategy_tag": rule["strategy_name"] or "",
+            "symbol": rule["symbol"] or "NIFTY",
+            "exchange": rule["exchange"] or "NFO",
+            "timeframe": rule["timeframe"] or "5M",
+            "side": rule["side"] or "BUY",
+            "target": rule["target"],
+            "sl": rule["stoploss"],
+            "tsl": rule["tsl"],
+            "entry_time": rule["entry_time"] or "",
+            "exit_time": rule["exit_time"] or "",
+            "notrade_time": rule["notrade_time"] or "",
+            "trade_count": rule["number_of_trade"],
+            "max_profit": rule["max_profit"],
+            "max_loss": rule["max_loss"],
+            "increnzo_rule_id": rid,
+            "rule_name": rule["name"],
+        }
+        existing = conn.execute("SELECT id FROM scripts WHERE inc_rule_id=?", (rid,)).fetchone()
+        if not existing:
+            existing = conn.execute(
+                "SELECT id FROM scripts WHERE main_strategy=? AND strategy=? AND owner='Increnzo'",
+                (INCRENZO_FAMILY, rule["name"])).fetchone()
+        active = 1 if int(rule["active"] or 0) else 0
+        status_txt = "Running" if active else "Paused"
+        if existing:
+            sid = existing["id"]
+            conn.execute("""UPDATE scripts SET inc_rule_id=?, main_strategy=?, strategy=?, symbol=?, exchange=?,
+                            config=?, trading=?, task_status=?, task_time=?, owner=? WHERE id=?""",
+                         (rid, INCRENZO_FAMILY, rule["name"], rule["symbol"] or "NIFTY", rule["exchange"] or "NFO",
+                          json.dumps(cfg), active, status_txt, now_s, "Increnzo", sid))
+            keep_ids.append(sid)
+        else:
+            cur = conn.execute("""INSERT INTO scripts (group_id,main_strategy,strategy,symbol,exchange,config,trading,
+                                  task_status,task_time,owner,created_at,inc_rule_id)
+                                  VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                               (None, INCRENZO_FAMILY, rule["name"], rule["symbol"] or "NIFTY", rule["exchange"] or "NFO",
+                                json.dumps(cfg), active, status_txt, now_s, "Increnzo", now_s, rid))
+            keep_ids.append(cur.lastrowid)
+    stale = conn.execute("SELECT id FROM scripts WHERE inc_rule_id IS NOT NULL").fetchall()
+    for s in stale:
+        if s["id"] not in keep_ids:
+            conn.execute("DELETE FROM client_scripts WHERE script_id=?", (s["id"],))
+            conn.execute("DELETE FROM scripts WHERE id=?", (s["id"],))
+    return keep_ids
+
+
+def _inc_service_lotsize(conn, service_name, fallback=1):
+    r = conn.execute("SELECT lotsize FROM inc_services WHERE upper(name)=upper(?)", (str(service_name or ""),)).fetchone()
+    try:
+        if r and int(r["lotsize"] or 0) > 0:
+            return int(r["lotsize"])
+    except Exception:
+        pass
+    return int(fallback or 1)
+
+
+def _inc_infer_segment(symbol, exchange, seg_hint=""):
+    s = str(seg_hint or "").strip()
+    if s:
+        return s
+    sym = str(symbol or "").upper()
+    if sym in ("SENSEX", "BANKEX"):
+        return "BSE_Option"
+    if _mcx_code(sym):
+        return "MCX_Option"
+    return "NSE_Option"
+
+
+def _inc_default_lot_size(symbol):
+    sym = str(symbol or "").upper()
+    code = _mcx_code(sym)
+    if code:
+        return int(TRADE_LOT_SIZES.get(code, 1) or 1)
+    return int(_INC_LOT_FALLBACK.get(sym, TRADE_LOT_SIZES.get(sym, 1)) or 1)
+
+
+def _inc_classify_exit_status(exit_status, side, entry_price, exit_price, target=0.0, stop_loss=0.0):
+    if _inc is not None:
+        try:
+            return _inc.classify_exit_status(exit_status, side, entry_price, exit_price, target, stop_loss)
+        except Exception:
+            pass
+    s = str(exit_status or "").upper()
+    if "TARGET" in s:
+        return "TARGET HIT"
+    if "STOPLOSS" in s or "STOP_LOSS" in s or s in ("SL", "SL HIT"):
+        return "SL HIT"
+    if target and target > 0:
+        if side == "LONG" and exit_price >= entry_price + target - 1e-9:
+            return "TARGET HIT"
+        if side == "SHORT" and exit_price <= entry_price - target + 1e-9:
+            return "TARGET HIT"
+    if stop_loss and stop_loss > 0:
+        if side == "LONG" and exit_price <= entry_price - stop_loss + 1e-9:
+            return "SL HIT"
+        if side == "SHORT" and exit_price >= entry_price + stop_loss - 1e-9:
+            return "SL HIT"
+    return "CLOSED"
+
+
+def _inc_result(conn, signal, username, strategy, trade_symbol, sig_type, action, qty=0, lots=0, price=0.0,
+                order_type="", product_type="", reason="", status="PAPER", now_s=""):
+    conn.execute("""INSERT INTO inc_signal_results
+        (signal_uid,signal_id,username,strategy,trade_symbol,signal_type,action,qty,lots,price,order_type,product_type,
+         reason,status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                 (signal["sig_uid"], signal["id"], username, strategy, trade_symbol, sig_type, action, int(qty or 0),
+                  int(lots or 0), float(price or 0), order_type, product_type, reason, status, now_s))
+
+
+def inc_process_signal(conn, signal_id):
+    """Process one inc_signals row through the same allocation/FIFO logic as IncrenzoStrategyEngine."""
+    sig = conn.execute("SELECT * FROM inc_signals WHERE id=?", (signal_id,)).fetchone()
+    if not sig:
+        return []
+    sig = dict(sig)
+    if int(sig.get("processed") or 0):
+        return []
+    now_s = ist_now().strftime("%Y-%m-%d %H:%M:%S")
+    sig_type = str(sig.get("type") or "").upper()
+    info = {"LE": ("BUY", "ENTRY", "LONG"), "SE": ("SELL", "ENTRY", "SHORT"),
+            "LX": ("SELL", "EXIT", "LONG"), "SX": ("BUY", "EXIT", "SHORT")}.get(sig_type)
+    if not info:
+        _inc_result(conn, sig, "", sig.get("strategy") or "", sig.get("trade_symbol") or "", sig_type, "", reason="unknown signal type", status="REJECTED", now_s=now_s)
+        conn.execute("UPDATE inc_signals SET processed=1 WHERE id=?", (signal_id,))
+        return []
+    action, leg, side = info
+    sig_symbol = str(sig.get("symbol") or "").upper()
+    sig_strategy = str(sig.get("strategy") or "")
+    price = float(sig.get("price") or 0)
+    total_results = []
+    allocs = conn.execute("""SELECT a.*, s.lotsize AS svc_lotsize, s.exch_seg AS svc_exchange, s.segment AS svc_segment
+                             FROM inc_allocations a LEFT JOIN inc_services s ON upper(s.name)=upper(a.service_name)
+                             WHERE a.active_status='1'""").fetchall()
+    matched = []
+    for a in allocs:
+        a = dict(a)
+        if sig_symbol and str(a.get("service_name") or "").upper() != sig_symbol:
+            continue
+        try:
+            names = json.loads(a.get("strategy_names") or "[]")
+        except Exception:
+            names = []
+        if sig_strategy and names and sig_strategy not in names:
+            continue
+        if not _inc_segment_compatible(sig.get("segment") or "O", a.get("segment") or "O"):
+            continue
+        matched.append(a)
+    if not matched:
+        _inc_result(conn, sig, "", sig_strategy, sig.get("trade_symbol") or sig_symbol, sig_type, action, price=price,
+                    reason="no active allocation matched", status="REJECTED", now_s=now_s)
+    for a in matched:
+        username = a.get("username") or ""
+        lotsize = int(a.get("svc_lotsize") or _inc_service_lotsize(conn, sig_symbol) or sig.get("lot_size") or 1)
+        alloc_lots = max(1, int(a.get("lot_size") or 1))
+        group_qty = int(a.get("group_qty") or 0)
+        qty_pct = float(sig.get("qty_percent") if sig.get("qty_percent") not in (None, "") else 100.0)
+        sig_lots_default = int(sig.get("lot_size") or 0) or lotsize
+        trade_symbol = sig.get("trade_symbol") or (sig_symbol + (("-" + str(sig.get("strike"))) if sig.get("strike") else ""))
+        if leg == "ENTRY":
+            lots = max(1, int(round(alloc_lots * qty_pct / 100.0)))
+            lots = min(lots, alloc_lots)
+            qty = lots * lotsize
+            if group_qty > 0:
+                qty = min(qty, group_qty)
+            if qty <= 0:
+                _inc_result(conn, sig, username, sig_strategy, trade_symbol, sig_type, action, reason="computed quantity is zero", status="REJECTED", now_s=now_s)
+                continue
+            conn.execute("""INSERT INTO inc_tranches
+                (username,strategy,trade_symbol,symbol,side,qty,qty_remaining,price,entry_time,signal_id,signal_type,
+                 target,stop_loss,tsl,lotsize,lots,status,created_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                         (username, sig_strategy, trade_symbol, sig_symbol, side, qty, qty, price, sig.get("created_at") or now_s,
+                          sig.get("sig_uid") or "", sig_type, float(sig.get("target") or 0), float(sig.get("stop_loss") or 0),
+                          float(sig.get("tsl") or 0), lotsize, lots, "OPEN", now_s))
+            _inc_result(conn, sig, username, sig_strategy, trade_symbol, sig_type, action, qty, lots, price,
+                        "MARKET" if str(a.get("order_type")) == "1" else "LIMIT",
+                        {"1": "CNC", "2": "MIS", "3": "BO", "4": "CO"}.get(str(a.get("product_type")), str(a.get("product_type") or "MIS")),
+                        "ENTRY %s %s" % (sig_strategy, trade_symbol), "PAPER", now_s)
+            total_results.append({"username": username, "action": action, "leg": "ENTRY", "qty": qty, "lots": lots,
+                                  "trade_symbol": trade_symbol, "price": price, "strategy": sig_strategy})
+        else:
+            tr = conn.execute("""SELECT * FROM inc_tranches WHERE username=? AND strategy=? AND trade_symbol=? AND side=?
+                                 AND qty_remaining>0 ORDER BY id LIMIT 1""",
+                              (username, sig_strategy, trade_symbol, side)).fetchone()
+            if not tr:
+                _inc_result(conn, sig, username, sig_strategy, trade_symbol, sig_type, action, price=price,
+                            reason="no open %s position to exit" % side, status="REJECTED", now_s=now_s)
+                continue
+            tr = dict(tr)
+            tr_lotsize = int(tr.get("lotsize") or lotsize) or 1
+            rem = int(tr.get("qty_remaining") or 0)
+            pct = max(0.0, min(100.0, qty_pct)) or 100.0
+            if pct >= 100.0:
+                close_qty = rem
+            else:
+                t_lots = max(1, int(math.ceil(max(1, int(tr.get("lots") or 1)) * pct / 100.0)))
+                close_qty = min(rem, t_lots * tr_lotsize)
+            close_qty = max(1, int(close_qty))
+            entry_px = float(tr.get("price") or 0)
+            pts = (price - entry_px) if side == "LONG" else (entry_px - price)
+            pnl = round(pts * close_qty, 2)
+            status_txt = _inc_classify_exit_status(sig.get("exit_status") or "", side, entry_px, price,
+                                                   float(tr.get("target") or 0), float(tr.get("stop_loss") or 0))
+            new_rem = rem - close_qty
+            if new_rem <= 0:
+                conn.execute("""UPDATE inc_tranches SET qty_remaining=0, status='CLOSED', exit_price=?, exit_time=?,
+                                exit_status=?, pnl_points=?, pnl=? WHERE id=?""",
+                             (price, now_s, status_txt, round(pts, 4), pnl, tr["id"]))
+            else:
+                conn.execute("UPDATE inc_tranches SET qty_remaining=? WHERE id=?", (new_rem, tr["id"]))
+            closed_lots = max(1, int(round(close_qty / tr_lotsize))) if tr_lotsize else max(1, close_qty)
+            seg = str(sig.get("segment") or "")
+            if not seg or seg == "O":
+                seg = _inc_infer_segment(sig_symbol, sig.get("exchange") or "NFO", "")
+            is_rule_sig = str(sig.get("source") or "") == "Rule"
+            trade_family = INCRENZO_FAMILY if is_rule_sig else "Signal Copy"
+            trade_strategy = str(sig.get("rule_name") or sig_strategy) if is_rule_sig else sig_strategy
+            trade_group = "Increnzo" if is_rule_sig else "Signal Copy"
+            conn.execute("""INSERT INTO trades (username,strategy_family,strategy_name,symbol,token,exchange,trade_type,
+                entry_time,entry_price,exit_time,exit_price,quantity,pnl,target,sl,exit_reason,execution_mode,group_name,
+                created_at,is_test,contract_symbol,lots,lot_size,segment,index_name,data_source,strategy_tag,entry_spot,signal_id)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                         (username, trade_family, trade_strategy, sig_symbol, str(sig.get("token") or ""),
+                          str(sig.get("exchange") or ("MCX" if _mcx_code(sig_symbol) else "NFO")),
+                          "BUY" if side == "LONG" else "SELL", tr.get("entry_time") or now_s, entry_px, now_s, price,
+                          float(close_qty), pnl, float(tr.get("target") or 0), float(tr.get("stop_loss") or 0), status_txt,
+                          "Mock Trade", trade_group, now_s, 0, trade_symbol, float(close_qty), float(tr_lotsize), seg,
+                          sig_symbol, "Signal Copy", trade_strategy, entry_px, sig.get("id")))
+            _inc_result(conn, sig, username, sig_strategy, trade_symbol, sig_type, action, close_qty, closed_lots, price,
+                        "MARKET" if str(a.get("order_type")) == "1" else "LIMIT",
+                        {"1": "CNC", "2": "MIS", "3": "BO", "4": "CO"}.get(str(a.get("product_type")), str(a.get("product_type") or "MIS")),
+                        "EXIT %s %s -> %s" % (sig_strategy, trade_symbol, status_txt), "PAPER", now_s)
+            total_results.append({"username": username, "action": action, "leg": "EXIT", "qty": close_qty,
+                                  "lots": closed_lots, "trade_symbol": trade_symbol, "price": price, "strategy": sig_strategy,
+                                  "exit_status": status_txt, "pnl": pnl})
+    conn.execute("UPDATE inc_signals SET processed=1 WHERE id=?", (signal_id,))
+    return total_results
+
+
+def _inc_parse_signal_payload(body, username="admin"):
+    strategy = str(body.get("strategy") or body.get("Strategy") or "").strip()
+    symbol = str(body.get("symbol") or body.get("Symbol") or "").strip().upper()
+    sig_type = str(body.get("type") or body.get("Type") or "").strip().upper()
+    if sig_type not in ("LE", "SE", "LX", "SX"):
+        return None, "type must be LE, SE, LX or SX"
+    if not strategy:
+        return None, "strategy is required"
+    if not symbol:
+        return None, "symbol is required"
+    price = _to_float_inc(body.get("price"))
+    if price is None or price <= 0:
+        return None, "price must be greater than 0"
+    exchange = str(body.get("exchange") or ("BFO" if symbol in ("SENSEX", "BANKEX") else ("MCX" if _mcx_code(symbol) else "NFO"))).upper()
+    option_type = str(body.get("option_type") or body.get("optionType") or "").upper()
+    strike = str(body.get("strike") or "").strip()
+    expiry = str(body.get("expiry") or "").strip()
+    trade_symbol = str(body.get("trade_symbol") or body.get("tradeSymbol") or "").strip()
+    if not trade_symbol:
+        if option_type and strike:
+            trade_symbol = "%s%s%s" % (symbol, expiry.replace("-", "").replace("20", "", 1) if expiry else "", strike)
+        else:
+            trade_symbol = symbol
+    seg = str(body.get("segment") or "").strip() or "O"
+    lot_size = int(_to_float_inc(body.get("lot_size")) or _inc_default_lot_size(symbol))
+    now = ist_now()
+    now_s = now.strftime("%Y-%m-%d %H:%M:%S")
+    epoch = int(now.timestamp())
+    uid = "sig-%s-%s" % (epoch, secrets.token_hex(3))
+    return {
+        "sig_uid": uid, "strategy": strategy, "symbol": symbol, "trade_symbol": trade_symbol, "type": sig_type,
+        "price": price, "mt4_price": float(_to_float_inc(body.get("mt4_price")) or price),
+        "qty_percent": float(_to_float_inc(body.get("qty_percent")) or 100.0), "exchange": exchange,
+        "option_type": option_type, "strike": strike, "expiry": expiry, "segment": seg,
+        "token": str(body.get("token") or ""), "lot_size": lot_size,
+        "exit_status": str(body.get("exit_status") or "-"), "target": float(_to_float_inc(body.get("target")) or 0),
+        "stop_loss": float(_to_float_inc(body.get("stop_loss") if body.get("stop_loss") is not None else body.get("sl")) or 0),
+        "tsl": float(_to_float_inc(body.get("tsl")) or 0), "price_type": str(body.get("price_type") or "Manual"),
+        "username": username, "created_at": now_s, "dt_epoch": epoch, "source": str(body.get("source") or "Desk"),
+        "rule_name": str(body.get("rule_name") or ""), "note": str(body.get("note") or ""),
+    }, None
+
+
+def _to_float_inc(v, default=None):
+    try:
+        if v is None or v == "":
+            return default
+        return float(v)
+    except Exception:
+        return default
+
+
+def _inc_signal_dict(row):
+    d = dict(row)
+    d["time"] = _fmt_inc_time(int(d.get("dt_epoch") or 0))
+    return d
+
+
+def _fmt_inc_time(epoch):
+    try:
+        if not epoch:
+            return "-"
+        return datetime.fromtimestamp(epoch, timezone.utc).astimezone(timezone(timedelta(hours=5, minutes=30))).strftime("%H:%M:%S")
+    except Exception:
+        return "-"
+
+
+def _inc_price_for_symbol(symbol):
+    try:
+        px, live = _engine_spot(symbol)
+        if px and px > 0:
+            return float(px), bool(live)
+    except Exception:
+        pass
+    return 0.0, False
+
+
+def _inc_rule_payload_from_row(row):
+    items = []
+    try:
+        raw = json.loads(row["condition_array"] or "[]")
+        if _inc is not None:
+            items = [_inc.ConditionItem.from_dict(x) for x in raw]
+    except Exception:
+        items = []
+    cond = str(row["condition"] or "")
+    if not cond and items and _inc is not None:
+        cond = _inc.build_condition_text(items, "data.", False)
+    if _inc is None:
+        return None, cond, items
+    time_cond = [{"entry": {"time": str(row["entry_time"] or "")}, "exit": {"time": str(row["exit_time"] or "")},
+                  "notrade": {"time": str(row["notrade_time"] or "")}}]
+    target = float(row["target"] or 0); sl = float(row["stoploss"] or 0); tsl = float(row["tsl"] or 0)
+    rule = _inc.RuleStrategy(
+        name=str(row["name"] or "Rule"), strategy_name=str(row["strategy_name"] or "INDEX PLUS"),
+        scriptArray=[{"tradesymbol": str(row["symbol"] or "NIFTY"), "exch_seg": str(row["exchange"] or "NFO")}],
+        timeframe=str(row["timeframe"] or "5M"), type=str(row["side"] or "BUY"), condition=cond,
+        condition_array=items, target_stoploss={"target": str(target), "stoploss": str(sl), "tsl": str(tsl)},
+        timeTradeConddition=time_cond, numberOfTrade=str(row["number_of_trade"] or ""),
+        maxProfit=str(row["max_profit"] or ""), maxLoss=str(row["max_loss"] or ""),
+    )
+    return rule, cond, items
+
+
+def _inc_rule_evaluate(conn, row, candles, emit_signals=True):
+    """Replay candles through a RuleStrategyRunner; persist new rule signals and process them."""
+    rule, cond, items = _inc_rule_payload_from_row(row)
+    if _inc is None or rule is None or not str(rule.condition or "").strip():
+        return []
+    sym = str(row["symbol"] or "NIFTY").upper()
+    lot_size = _inc_default_lot_size(sym)
+    emitted = []
+    runner = _inc.RuleStrategyRunner(rule, emit=emitted.append, symbol=sym, lot_size=lot_size,
+                                     exchange=str(row["exchange"] or "NFO"), trade_symbol=sym)
+    for c in candles:
+        runner.on_candle(c)
+    new_signals = []
+    for s in emitted:
+        sig_type = str(s.type_upper)
+        dt_epoch = int(s.dt_int or 0)
+        if not dt_epoch:
+            continue
+        exists = conn.execute("SELECT id FROM inc_signals WHERE rule_name=? AND dt_epoch=? AND type=?",
+                              (row["name"], dt_epoch, sig_type)).fetchone()
+        if exists:
+            continue
+        now_s = ist_now().strftime("%Y-%m-%d %H:%M:%S")
+        uid = "rule-%s-%s-%s" % (row["id"], sig_type, dt_epoch)
+        cur = conn.execute("""INSERT OR IGNORE INTO inc_signals
+            (sig_uid,strategy,symbol,trade_symbol,type,price,mt4_price,qty_percent,exchange,option_type,strike,expiry,
+             segment,token,lot_size,exit_status,target,stop_loss,tsl,price_type,username,created_at,dt_epoch,source,
+             rule_name,processed,note)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                           (uid, str(row["strategy_name"] or row["name"]), sym, sym, sig_type, float(s.price_f),
+                            float(s.price_f), 100.0, str(row["exchange"] or "NFO"), "", "", "", "O", "",
+                            int(lot_size), str(s.exit_status or "-"), float(s.target_f or 0),
+                            float(s.stop_loss_f or 0), 0.0, "Candle Rule", str(row["created_by"] or "system"),
+                            datetime.fromtimestamp(dt_epoch, timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+                            dt_epoch, "Rule", str(row["name"]), 0, str(cond)[:200]))
+        if cur.lastrowid:
+            new_signals.append(cur.lastrowid)
+            if emit_signals:
+                inc_process_signal(conn, cur.lastrowid)
+    return new_signals
+
+
+def _inc_build_candle_objects(rows):
+    out = []
+    if _inc is None:
+        return out
+    for r in rows:
+        ts = int(r["bucket_ts"] or 0)
+        try:
+            t = datetime.fromtimestamp(ts, timezone(timedelta(hours=5, minutes=30))).isoformat()
+        except Exception:
+            t = str(ts)
+        out.append(_inc.Candle(t, float(r["open"] or 0), float(r["high"] or 0), float(r["low"] or 0),
+                               float(r["close"] or 0), float(r["volume"] or 0)))
+    return out
+
+
+def _inc_rule_worker_loop():
+    _time.sleep(3.0)
+    while True:
+        try:
+            if not (nse_market_open_now() or commodity_market_open_now()):
+                _time.sleep(10.0)
+                continue
+            conn = db()
+            try:
+                _inc_seed_data(conn)
+                rules = conn.execute("SELECT * FROM inc_rule_strategies WHERE active=1 ORDER BY id").fetchall()
+                now_s = ist_now().strftime("%Y-%m-%d %H:%M:%S")
+                now_epoch = int(_time.time())
+                for rrow in rules:
+                    r = dict(rrow)
+                    sym = str(r.get("symbol") or "NIFTY").upper()
+                    px, _live = _inc_price_for_symbol(sym)
+                    if not px or px <= 0:
+                        continue
+                    tf = _INC_TIMEFRAME_SECS.get(str(r.get("timeframe") or "5M").upper(), 300)
+                    bucket = now_epoch - (now_epoch % tf)
+                    row = conn.execute("SELECT * FROM inc_candles WHERE rule_id=? AND symbol=? AND timeframe=? AND bucket_ts=?",
+                                       (r["id"], sym, r["timeframe"], bucket)).fetchone()
+                    if not row:
+                        conn.execute("""INSERT INTO inc_candles (rule_id,symbol,timeframe,bucket_ts,open,high,low,close,volume,updated_at)
+                                        VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                                     (r["id"], sym, r["timeframe"], bucket, px, px, px, px, 1, now_s))
+                    else:
+                        conn.execute("""UPDATE inc_candles SET high=MAX(high,?), low=MIN(low,?), close=?, volume=volume+1, updated_at=?
+                                        WHERE id=?""", (px, px, px, now_s, row["id"]))
+                    # Evaluate finalized candles newer than last evaluated bucket.
+                    last_eval = 0
+                    try:
+                        st = json.loads(r.get("state_json") or "{}")
+                        last_eval = int(st.get("last_eval_ts") or 0)
+                    except Exception:
+                        last_eval = 0
+                    new_final = conn.execute("""SELECT * FROM inc_candles WHERE rule_id=? AND bucket_ts>? AND bucket_ts<?
+                                                ORDER BY bucket_ts LIMIT 1""",
+                                             (r["id"], last_eval, bucket)).fetchall()
+                    if new_final:
+                        all_rows = conn.execute("""SELECT * FROM inc_candles WHERE rule_id=? AND bucket_ts<?
+                                                   ORDER BY bucket_ts LIMIT 1500""",
+                                                (r["id"], bucket)).fetchall()
+                        candles = _inc_build_candle_objects(all_rows)
+                        new_ids = _inc_rule_evaluate(conn, r, candles)
+                        max_final = int(all_rows[-1]["bucket_ts"]) if all_rows else bucket
+                        conn.execute("UPDATE inc_rule_strategies SET state_json=?, last_candle_ts=?, last_signal_at=? WHERE id=?",
+                                     (json.dumps({"last_eval_ts": max_final}), str(max_final),
+                                      now_s if new_ids else str(r.get("last_signal_at") or ""), r["id"]))
+                    conn.commit()
+            finally:
+                conn.close()
+        except Exception as e:
+            try:
+                print("[inc-rule-worker]", type(e).__name__, e, flush=True)
+            except Exception:
+                pass
+        _time.sleep(5.0)
+
+
+def inc_overview(conn, username=None):
+    w = " WHERE username=?" if username else ""
+    args = (username,) if username else ()
+    trades = [dict(r) for r in conn.execute("SELECT * FROM trades WHERE data_source='Signal Copy'" + (w.replace("username", "username")), args).fetchall()]
+    # win rate based on closed trades (all trades table rows are closed)
+    wins = sum(1 for t in trades if float(t.get("pnl") or 0) > 0)
+    losses = sum(1 for t in trades if float(t.get("pnl") or 0) < 0)
+    be = len(trades) - wins - losses
+    oq = conn.execute("SELECT COUNT(*) AS c, COALESCE(SUM(qty_remaining),0) AS q FROM inc_tranches WHERE status='OPEN'" +
+                      (" AND username=?" if username else ""), args).fetchone()
+    sig_n = conn.execute("SELECT COUNT(*) AS c FROM inc_signals" + ("" if not username else " WHERE username=?"), args if username else ()).fetchone()["c"]
+    res_n = conn.execute("SELECT COUNT(*) AS c FROM inc_signal_results" + ("" if not username else " WHERE username=?"), args if username else ()).fetchone()["c"]
+    by_strat = []
+    groups = {}
+    for t in trades:
+        s = groups.setdefault(t.get("strategy_name") or "-", {"strategy": t.get("strategy_name") or "-", "trades": 0, "wins": 0, "losses": 0, "be": 0, "pnl": 0.0})
+        p = float(t.get("pnl") or 0)
+        s["trades"] += 1; s["pnl"] = round(s["pnl"] + p, 2)
+        if p > 0: s["wins"] += 1
+        elif p < 0: s["losses"] += 1
+        else: s["be"] += 1
+    for s in groups.values():
+        denom = s["wins"] + s["losses"]
+        s["win_rate"] = round(100.0 * s["wins"] / denom, 1) if denom else 0.0
+        by_strat.append(s)
+    by_strat.sort(key=lambda x: -x["pnl"])
+    denom = wins + losses
+    return {
+        "trades": len(trades), "wins": wins, "losses": losses, "breakeven": be,
+        "win_rate": round(100.0 * wins / denom, 1) if denom else 0.0,
+        "win_rate_all": round(100.0 * wins / len(trades), 1) if trades else 0.0,
+        "gross_pnl": round(sum(float(t.get("pnl") or 0) for t in trades), 2),
+        "open_tranches": int(oq["c"] or 0), "open_qty": int(oq["q"] or 0),
+        "signals": int(sig_n or 0), "results": int(res_n or 0), "by_strategy": by_strat,
+    }
+
 
 
 # ============================================================================
@@ -3211,24 +3889,27 @@ def _engine_cycle(force=False):
             -- strategies allotted to them (client_scripts) with their own Lot count.
             WHERE cs.active = 1 AND u.role = 'user'
               AND u.service_end IS NOT NULL AND u.service_end >= ?
+              AND COALESCE(s.main_strategy, '') != ?
             ORDER BY (CASE WHEN lower(coalesce(json_extract(s.config,'$.trade_execution'),'')) LIKE 'live%' THEN 0 ELSE 1 END), cs.id
-        """, (TODAY,)).fetchall()
+        """, (TODAY, INCRENZO_FAMILY)).fetchall()
         if get_setting("data_feed", "Active") != "Active":
             rows = []  # Data feed stopped from Panel Track: no new entries, open positions still managed
         now_hm = now.strftime("%H:%M:%S")
-        entry_cap = 12 if force else 6
+        entry_cap = max(500, len(rows) + 1)
         entered = 0
         for sc in rows:
             if entered >= entry_cap:
                 break
             try:
-                if conn.execute("SELECT id FROM positions WHERE script_id=? AND username=? AND status='OPEN'", (sc["sid"], sc["username"])).fetchone():
-                    continue
-                # Daily Live Trading toggle: no strategy trade is pushed to a user unless the
-                # top-bar Live Trading toggle is ON for today (it auto-turns OFF after day close).
-                if not _live_trading_active(sc, now):
+                # Daily Live Trading toggle: normal cycles skip a user unless the top-bar
+                # Live Trading toggle is ON for today. Admin Force Run is allowed to open
+                # paper/mock positions even when the toggle is off (live routing still
+                # requires the toggle, see want_live below).
+                if not _live_trading_active(sc, now) and not force:
                     summary["skipped"] += 1
                     continue
+                is_open = bool(conn.execute("SELECT id FROM positions WHERE script_id=? AND username=? AND status='OPEN'",
+                                            (sc["sid"], sc["username"])).fetchone())
                 try:
                     cfg = json.loads(sc["config"] or "{}")
                 except Exception:
@@ -3237,25 +3918,30 @@ def _engine_cycle(force=False):
                 strategy_name = sc["strategy"] or family
                 panel = conn.execute("SELECT * FROM panels WHERE username=?", (sc["username"],)).fetchone()
                 if panel:
-                    if str(panel["trading_status"] or "On") != "On":
+                    if str(panel["trading_status"] or "On") != "On" and not force:
                         summary["skipped"] += 1
                         continue
                     try:
                         rt_lim = int(panel["running_trade_limit"] if panel["running_trade_limit"] is not None else 1)
                     except Exception:
                         rt_lim = 1
-                    open_user = conn.execute("""SELECT COUNT(*) AS n FROM positions WHERE username=? AND status='OPEN'
-                                                AND COALESCE(json_extract(notes,'$.charting_bot'),0)=0""", (sc["username"],)).fetchone()["n"]
-                    if rt_lim > 0 and open_user >= rt_lim:
+                    # Running Trade limit is applied per strategy script so every allotted
+                    # strategy can hold its own open position at the same time.
+                    open_script = conn.execute("""SELECT COUNT(*) AS n FROM positions WHERE username=? AND script_id=? AND status='OPEN'
+                                                  AND COALESCE(json_extract(notes,'$.charting_bot'),0)=0""",
+                                               (sc["username"], sc["sid"])).fetchone()["n"]
+                    if rt_lim > 0 and open_script >= rt_lim:
                         summary["skipped"] += 1
                         continue
                     try:
                         panel_tc = int(panel["trade_count"] if panel["trade_count"] is not None else (panel["trade_per_day"] or 5))
                     except Exception:
                         panel_tc = 5
-                    opened_user = conn.execute("""SELECT COUNT(*) AS n FROM positions WHERE username=? AND substr(created_at,1,10)=?
-                                                  AND COALESCE(json_extract(notes,'$.charting_bot'),0)=0""", (sc["username"], today)).fetchone()["n"]
-                    if panel_tc > 0 and opened_user >= panel_tc:
+                    opened_script = conn.execute("""SELECT COUNT(*) AS n FROM positions WHERE username=? AND script_id=?
+                                                    AND substr(created_at,1,10)=?
+                                                    AND COALESCE(json_extract(notes,'$.charting_bot'),0)=0""",
+                                                 (sc["username"], sc["sid"], today)).fetchone()["n"]
+                    if panel_tc > 0 and opened_script >= panel_tc:
                         summary["skipped"] += 1
                         continue
                 trade_count = max(1, int(float(cfg.get("trade_count") or 1)))
@@ -5911,6 +6597,9 @@ class Handler(BaseHTTPRequestHandler):
         if key == ("GET", "/livemarket"): return self.api_livemarket(user)
         # live commodity market (all roles)
         if key == ("GET", "/commoditymarket"): return self.api_commoditymarket(user)
+        # Increnzo-style Signal Copy + Rule Strategy engine
+        if p.startswith("/inc/"):
+            return self.api_inc_route(method, p[len("/inc/"):], body, query, user)
 
         # dashboard / common
         if key == ("GET", "/admindashboardData"): return self.api_admin_dashboard(user)
@@ -6405,13 +7094,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"Status": False, "message": "Enter a valid email address"})
         raw_pw = str(body.get("password") or "").strip()
         must_change = 0
+        generated_pw = False
         if raw_pw:
             prob = password_problem(raw_pw)
             if prob:
                 return self._send(200, {"Status": False, "message": prob})
         else:
-            raw_pw = "client123"
+            raw_pw = generate_temp_password(12)
             must_change = 1
+            generated_pw = True
         conn = db()
         try:
             if conn.execute("SELECT id FROM users WHERE username=?", (username,)).fetchone():
@@ -6486,9 +7177,13 @@ class Handler(BaseHTTPRequestHandler):
                          (user["name"] or user["username"], user["role"].capitalize(),
                           f"Created client {username} · {cycle} validity (till {service_end}) · auto-deactivate {'ON' if auto_deact else 'OFF'}", _now(0)))
             conn.commit()
-            return self._send(200, {"Status": True, "message": "Client created successfully", "id": uid, "username": username,
+            msg = "Client created successfully"
+            if generated_pw:
+                msg += " — temporary password for @%s: %s (shown once; must change on first login)" % (username, raw_pw)
+            return self._send(200, {"Status": True, "message": msg, "id": uid, "username": username,
                                     "service_end": service_end, "validity_cycle": cycle, "auto_deactivate": bool(auto_deact),
-                                    "lot": client_lot, "must_change_password": bool(must_change)})
+                                    "lot": client_lot, "must_change_password": bool(must_change),
+                                    "temporary_password": raw_pw if generated_pw else ""})
         finally:
             conn.close()
 
@@ -6658,13 +7353,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"Status": False, "message": "Enter a valid email address"})
         raw_pw = str(body.get("password") or "").strip()
         must_change = 0
+        generated_pw = False
         if raw_pw:
             prob = password_problem(raw_pw)
             if prob:
                 return self._send(200, {"Status": False, "message": prob})
         else:
-            raw_pw = "subadmin123"
+            raw_pw = generate_temp_password(12)
             must_change = 1
+            generated_pw = True
         conn = db()
         try:
             if conn.execute("SELECT id FROM users WHERE username=?", (username,)).fetchone():
@@ -6675,7 +7372,11 @@ class Handler(BaseHTTPRequestHandler):
             conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
                          (user["name"] or user["username"], user["role"].capitalize(), f"Created subadmin {username}", _now(0)))
             conn.commit()
-            return self._send(200, {"Status": True, "message": "Subadmin created successfully"})
+            msg = "Subadmin created successfully"
+            if generated_pw:
+                msg += " — temporary password for @%s: %s (shown once; must change on first login)" % (username, raw_pw)
+            return self._send(200, {"Status": True, "message": msg,
+                                    "temporary_password": raw_pw if generated_pw else ""})
         finally:
             conn.close()
 
@@ -8106,6 +8807,11 @@ class Handler(BaseHTTPRequestHandler):
         if not re.match(r"^\d{4}-\d{2}-\d{2}$", req_date):
             return self._send(200, {"Status": False, "message": "Invalid date - use YYYY-MM-DD"})
         conn = db()
+        try:
+            _sync_increnzo_scripts(conn)
+            conn.commit()
+        except Exception:
+            pass
         rows = conn.execute("SELECT * FROM trades WHERE substr(COALESCE(entry_time, created_at),1,10)=? ORDER BY entry_time, id", (req_date,)).fetchall()
         scripts = conn.execute("""SELECT s.strategy, s.main_strategy, s.symbol, s.trading, s.owner, g.group_name
                                   FROM scripts s LEFT JOIN groups g ON g.id=s.group_id ORDER BY s.id""").fetchall()
@@ -8366,6 +9072,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, {"Status": False, "message": "Admin privileges required"})
         today = ist_now().strftime("%Y-%m-%d")
         conn = db()
+        try:
+            _sync_increnzo_scripts(conn)
+            conn.commit()
+        except Exception:
+            pass
         rows = conn.execute("SELECT * FROM trades WHERE COALESCE(is_test,0)=0 ORDER BY entry_time, id").fetchall()
         scripts = conn.execute("""SELECT s.strategy, s.main_strategy, s.symbol, s.trading, s.owner, s.exchange, s.config, g.group_name
                                   FROM scripts s LEFT JOIN groups g ON g.id=s.group_id ORDER BY s.id""").fetchall()
@@ -8502,6 +9213,311 @@ class Handler(BaseHTTPRequestHandler):
         }
         return self._send(200, {"Status": True, "strategy": strategy, "group": group, "scope": scope,
                                 "date": today if scope == "today" else "all", "summary": summary, "trades": trades})
+
+    # ========================================================================
+    # Increnzo-style Signal Copy + Rule Strategies API
+    # ========================================================================
+    def api_inc_route(self, method, sub, body, query, user):
+        user = dict(user) if user is not None else {}
+        role = user.get("role")
+        is_admin = role in ("admin", "superadmin")
+        sub = str(sub or "").strip("/")
+        conn = db()
+        try:
+            _inc_seed_data(conn)
+            if sub == "overview":
+                if not is_admin:
+                    return self._send(403, {"Status": False, "message": "Admin privileges required"})
+                strategies = [dict(r) for r in conn.execute("SELECT * FROM inc_strategies ORDER BY id").fetchall()]
+                services = [dict(r) for r in conn.execute("SELECT * FROM inc_services ORDER BY id").fetchall()]
+                allocations = [dict(r) for r in conn.execute("""
+                    SELECT a.*, u.name AS user_name, u.email AS user_email
+                    FROM inc_allocations a LEFT JOIN users u ON lower(u.username)=lower(a.username)
+                    ORDER BY a.id DESC""").fetchall()]
+                signals = [_inc_signal_dict(r) for r in conn.execute("SELECT * FROM inc_signals ORDER BY id DESC LIMIT 250").fetchall()]
+                results = [dict(r) for r in conn.execute("SELECT * FROM inc_signal_results ORDER BY id DESC LIMIT 400").fetchall()]
+                tranches = [dict(r) for r in conn.execute(
+                    "SELECT * FROM inc_tranches ORDER BY CASE status WHEN 'OPEN' THEN 0 ELSE 1 END, id DESC LIMIT 300").fetchall()]
+                inc_trades = [dict(r) for r in conn.execute(
+                    "SELECT * FROM trades WHERE data_source='Signal Copy' ORDER BY id DESC LIMIT 250").fetchall()]
+                rules = []
+                for rr in conn.execute("SELECT * FROM inc_rule_strategies ORDER BY id DESC").fetchall():
+                    rd = dict(rr)
+                    try:
+                        rd["condition_array"] = json.loads(rd.get("condition_array") or "[]")
+                    except Exception:
+                        rd["condition_array"] = []
+                    try:
+                        rd["state"] = json.loads(rd.get("state_json") or "{}")
+                    except Exception:
+                        rd["state"] = {}
+                    rd["signal_count"] = conn.execute("SELECT COUNT(*) AS c FROM inc_signals WHERE rule_name=?", (rd["name"],)).fetchone()["c"]
+                    rules.append(rd)
+                overview = inc_overview(conn)
+                users = [{"username": r["username"], "name": r["name"]} for r in
+                         conn.execute("SELECT username, name FROM users WHERE role='user' ORDER BY username").fetchall()]
+                return self._send(200, {"Status": True, "strategies": strategies, "services": services,
+                                        "allocations": allocations, "signals": signals, "results": results,
+                                        "tranches": tranches, "rules": rules, "overview": overview, "users": users,
+                                        "trades": inc_trades})
+
+            if sub == "my":
+                uname = user.get("username") if role == "user" else (query.get("username") or [user.get("username") or ""])[0]
+                allocs = [dict(r) for r in conn.execute("SELECT * FROM inc_allocations WHERE lower(username)=lower(?) ORDER BY id DESC", (uname,)).fetchall()]
+                for a in allocs:
+                    try:
+                        a["strategy_names"] = json.loads(a.get("strategy_names") or "[]")
+                    except Exception:
+                        a["strategy_names"] = []
+                tranches = [dict(r) for r in conn.execute("SELECT * FROM inc_tranches WHERE lower(username)=lower(?) ORDER BY CASE status WHEN 'OPEN' THEN 0 ELSE 1 END, id DESC LIMIT 200", (uname,)).fetchall()]
+                results = [dict(r) for r in conn.execute("SELECT * FROM inc_signal_results WHERE lower(username)=lower(?) ORDER BY id DESC LIMIT 200", (uname,)).fetchall()]
+                trades = [dict(r) for r in conn.execute("SELECT * FROM trades WHERE data_source='Signal Copy' AND lower(username)=lower(?) ORDER BY created_at DESC, id DESC LIMIT 500", (uname,)).fetchall()]
+                return self._send(200, {"Status": True, "username": uname, "allocations": allocs, "tranches": tranches,
+                                        "results": results, "trades": trades, "overview": inc_overview(conn, uname)})
+
+            if not is_admin:
+                return self._send(403, {"Status": False, "message": "Admin privileges required"})
+
+            if sub == "strategies" and method == "POST":
+                name = str(body.get("name") or body.get("strategy_name") or "").strip()
+                if not name:
+                    return self._send(200, {"Status": False, "message": "Strategy name is required"})
+                try:
+                    max_lots = int(body.get("max_lots") or 0)
+                except Exception:
+                    max_lots = 0
+                try:
+                    cur = conn.execute("""INSERT INTO inc_strategies
+                        (name,segment,description,max_lots,amount,amount_month,amount_quarterly,amount_half_yearly,amount_yearly,active,created_at)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                                       (name, str(body.get("segment") or "O"), str(body.get("description") or ""), max_lots,
+                                        _to_float_inc(body.get("amount"), 0) or 0, _to_float_inc(body.get("amount_month"), 0) or 0,
+                                        _to_float_inc(body.get("amount_quarterly"), 0) or 0,
+                                        _to_float_inc(body.get("amount_half_yearly"), 0) or 0,
+                                        _to_float_inc(body.get("amount_yearly"), 0) or 0, 1,
+                                        ist_now().strftime("%Y-%m-%d %H:%M:%S")))
+                except Exception as e:
+                    return self._send(200, {"Status": False, "message": "Could not add strategy: %s" % str(e)[:120]})
+                conn.commit()
+                return self._send(200, {"Status": True, "message": "Strategy saved", "id": cur.lastrowid})
+
+            if sub == "services" and method == "POST":
+                name = str(body.get("name") or "").strip().upper()
+                if not name:
+                    return self._send(200, {"Status": False, "message": "Service name is required"})
+                try:
+                    lotsize = max(1, int(body.get("lotsize") or 1))
+                except Exception:
+                    lotsize = 1
+                try:
+                    cur = conn.execute("""INSERT INTO inc_services (name,instrument_token,exch_seg,lotsize,segment,active,created_at)
+                                          VALUES (?,?,?,?,?,?,?)""",
+                                       (name, str(body.get("instrument_token") or ""), str(body.get("exch_seg") or "NFO").upper(),
+                                        lotsize, str(body.get("segment") or "O"), 1, ist_now().strftime("%Y-%m-%d %H:%M:%S")))
+                except Exception as e:
+                    return self._send(200, {"Status": False, "message": "Could not add service: %s" % str(e)[:120]})
+                conn.commit()
+                return self._send(200, {"Status": True, "message": "Service saved", "id": cur.lastrowid})
+
+            if sub == "allocations" and method == "POST":
+                try:
+                    aid = int(body.get("id") or 0)
+                except Exception:
+                    aid = 0
+                username = str(body.get("username") or "").strip()
+                service_name = str(body.get("service_name") or body.get("service") or "").strip().upper()
+                if not username or not service_name:
+                    return self._send(200, {"Status": False, "message": "username and service are required"})
+                raw_names = body.get("strategy_names")
+                if raw_names is None:
+                    raw_names = body.get("strategies")
+                if isinstance(raw_names, str):
+                    try:
+                        raw_names = json.loads(raw_names) if raw_names.strip().startswith("[") else [x.strip() for x in raw_names.split(",") if x.strip()]
+                    except Exception:
+                        raw_names = [x.strip() for x in raw_names.split(",") if x.strip()]
+                names = []
+                for x in (raw_names or []):
+                    nm = str(x).strip()
+                    if nm and nm not in names:
+                        names.append(nm)
+                if not names:
+                    return self._send(200, {"Status": False, "message": "Select at least one strategy"})
+                try:
+                    lot_size = max(1, int(body.get("lot_size") or 1))
+                except Exception:
+                    lot_size = 1
+                group_qty = 0
+                try:
+                    group_qty = max(0, int(body.get("group_qty") or 0))
+                except Exception:
+                    group_qty = 0
+                now_s = ist_now().strftime("%Y-%m-%d %H:%M:%S")
+                vals = (username, service_name, json.dumps(names), lot_size, str(body.get("order_type") or "2"),
+                        str(body.get("product_type") or "2"), "1" if str(body.get("active_status", "1")) in ("1", "true", "True", "on", "On") else "0",
+                        group_qty, str(body.get("segment") or "O"))
+                if aid:
+                    conn.execute("""UPDATE inc_allocations SET username=?, service_name=?, strategy_names=?, lot_size=?,
+                                    order_type=?, product_type=?, active_status=?, group_qty=?, segment=?, updated_at=? WHERE id=?""",
+                                 vals + (now_s, aid))
+                    conn.commit()
+                    return self._send(200, {"Status": True, "message": "Allocation updated", "id": aid})
+                cur = conn.execute("""INSERT INTO inc_allocations
+                    (username,service_name,strategy_names,lot_size,order_type,product_type,active_status,group_qty,segment,created_at,updated_at)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?)""", vals + (now_s, now_s))
+                conn.commit()
+                return self._send(200, {"Status": True, "message": "Allocation saved", "id": cur.lastrowid})
+
+            if sub.startswith("allocations/") and method == "DELETE":
+                aid = sub.split("/", 1)[1]
+                conn.execute("DELETE FROM inc_allocations WHERE id=?", (aid,))
+                conn.commit()
+                return self._send(200, {"Status": True, "message": "Allocation deleted"})
+
+            if sub == "signals" and method == "POST":
+                payload, err = _inc_parse_signal_payload(body, user.get("username") or "admin")
+                if err:
+                    return self._send(200, {"Status": False, "message": err})
+                cur = conn.execute("""INSERT INTO inc_signals
+                    (sig_uid,strategy,symbol,trade_symbol,type,price,mt4_price,qty_percent,exchange,option_type,strike,expiry,
+                     segment,token,lot_size,exit_status,target,stop_loss,tsl,price_type,username,created_at,dt_epoch,source,
+                     rule_name,processed,note)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                                   (payload["sig_uid"], payload["strategy"], payload["symbol"], payload["trade_symbol"],
+                                    payload["type"], payload["price"], payload["mt4_price"], payload["qty_percent"],
+                                    payload["exchange"], payload["option_type"], payload["strike"], payload["expiry"],
+                                    payload["segment"], payload["token"], payload["lot_size"], payload["exit_status"],
+                                    payload["target"], payload["stop_loss"], payload["tsl"], payload["price_type"],
+                                    payload["username"], payload["created_at"], payload["dt_epoch"], payload["source"],
+                                    payload["rule_name"], 0, payload["note"]))
+                sid = cur.lastrowid
+                conn.commit()
+                results = inc_process_signal(conn, sid)
+                conn.commit()
+                sig = conn.execute("SELECT * FROM inc_signals WHERE id=?", (sid,)).fetchone()
+                return self._send(200, {"Status": True, "message": "Signal sent", "signal": _inc_signal_dict(sig),
+                                        "results": results, "overview": inc_overview(conn)})
+
+            if sub == "rules" and method == "POST":
+                name = str(body.get("name") or "").strip()
+                if not name:
+                    return self._send(200, {"Status": False, "message": "Rule name is required"})
+                items_raw = body.get("condition_array") or []
+                items = []
+                cond = str(body.get("condition") or "").strip()
+                if _inc is not None and items_raw:
+                    try:
+                        items = [_inc.ConditionItem.from_dict(x) for x in items_raw]
+                        cond = _inc.build_condition_text(items, "data.", False)
+                    except Exception as e:
+                        return self._send(200, {"Status": False, "message": "Invalid condition: %s" % str(e)[:120]})
+                if not cond:
+                    return self._send(200, {"Status": False, "message": "Build at least one condition row"})
+                tf = str(body.get("timeframe") or "5M").upper()
+                now_s = ist_now().strftime("%Y-%m-%d %H:%M:%S")
+                active = 1 if str(body.get("active", "1")).lower() not in ("0", "false", "off", "no") else 0
+                cur = conn.execute("""INSERT INTO inc_rule_strategies
+                    (name,strategy_name,symbol,exchange,timeframe,side,condition,condition_array,indicator,price_source,
+                     period,inside_indicator,buffer_value,offset,target,stoploss,tsl,entry_time,exit_time,notrade_time,
+                     number_of_trade,max_profit,max_loss,active,state_json,created_by,created_at,updated_at)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                                   (name, str(body.get("strategy_name") or "INDEX PLUS"), str(body.get("symbol") or "NIFTY").upper(),
+                                    str(body.get("exchange") or "NFO").upper(), tf, str(body.get("side") or "BUY").upper(),
+                                    cond, json.dumps(items_raw), str(body.get("indicator") or "MA"),
+                                    str(body.get("price_source") or "close"), str(body.get("period") or "1"),
+                                    str(body.get("inside_indicator") or "EMA"), str(body.get("buffer_value") or "2"),
+                                    str(body.get("offset") or "0"), _to_float_inc(body.get("target"), 0) or 0,
+                                    _to_float_inc(body.get("stoploss"), 0) or 0, _to_float_inc(body.get("tsl"), 0) or 0,
+                                    str(body.get("entry_time") or ""), str(body.get("exit_time") or ""),
+                                    str(body.get("notrade_time") or ""), int(_to_float_inc(body.get("number_of_trade"), 0) or 0),
+                                    _to_float_inc(body.get("max_profit"), 0) or 0, _to_float_inc(body.get("max_loss"), 0) or 0,
+                                    active, "{}", user.get("username") or "admin", now_s, now_s))
+                conn.commit()
+                try:
+                    _sync_increnzo_scripts(conn)
+                    conn.commit()
+                except Exception:
+                    pass
+                return self._send(200, {"Status": True, "message": "Rule strategy created", "id": cur.lastrowid, "condition": cond})
+
+            if sub.startswith("rules/update") and method == "POST":
+                try:
+                    rid = int(body.get("id") or 0)
+                except Exception:
+                    rid = 0
+                if not rid:
+                    return self._send(200, {"Status": False, "message": "Rule id is required"})
+                if body.get("delete"):
+                    conn.execute("DELETE FROM inc_rule_strategies WHERE id=?", (rid,))
+                    conn.execute("DELETE FROM inc_candles WHERE rule_id=?", (rid,))
+                    conn.commit()
+                    try:
+                        _sync_increnzo_scripts(conn)
+                        conn.commit()
+                    except Exception:
+                        pass
+                    return self._send(200, {"Status": True, "message": "Rule deleted"})
+                if "active" in body:
+                    act = 1 if str(body.get("active")).lower() in ("1", "true", "on", "yes") else 0
+                    conn.execute("UPDATE inc_rule_strategies SET active=?, updated_at=? WHERE id=?",
+                                 (act, ist_now().strftime("%Y-%m-%d %H:%M:%S"), rid))
+                    conn.commit()
+                    try:
+                        _sync_increnzo_scripts(conn)
+                        conn.commit()
+                    except Exception:
+                        pass
+                    return self._send(200, {"Status": True, "message": "Rule %s" % ("activated" if act else "paused")})
+                return self._send(200, {"Status": True, "message": "No changes"})
+
+            if sub == "rules/test" and method == "POST":
+                if _inc is None:
+                    return self._send(200, {"Status": False, "message": "Strategy engine module unavailable"})
+                items_raw = body.get("condition_array") or []
+                cond = str(body.get("condition") or "").strip()
+                items = []
+                if items_raw:
+                    try:
+                        items = [_inc.ConditionItem.from_dict(x) for x in items_raw]
+                        cond = _inc.build_condition_text(items, "data.", False)
+                    except Exception as e:
+                        return self._send(200, {"Status": False, "message": "Invalid condition: %s" % str(e)[:120]})
+                if not cond:
+                    return self._send(200, {"Status": False, "message": "Build at least one condition row"})
+                sym = str(body.get("symbol") or "NIFTY").upper()
+                lot = _inc_default_lot_size(sym)
+                rule = _inc.RuleStrategy(
+                    name=str(body.get("name") or "Test Rule"), strategy_name=str(body.get("strategy_name") or "INDEX PLUS"),
+                    scriptArray=[{"tradesymbol": sym, "exch_seg": str(body.get("exchange") or "NFO")}],
+                    timeframe=str(body.get("timeframe") or "5M"), type=str(body.get("side") or "BUY").upper(),
+                    condition=cond, condition_array=items,
+                    target_stoploss={"target": str(_to_float_inc(body.get("target"), 0) or 0),
+                                     "stoploss": str(_to_float_inc(body.get("stoploss"), 0) or 0),
+                                     "tsl": str(_to_float_inc(body.get("tsl"), 0) or 0)},
+                    timeTradeConddition=[{"entry": {"time": str(body.get("entry_time") or "")},
+                                          "exit": {"time": str(body.get("exit_time") or "")},
+                                          "notrade": {"time": str(body.get("notrade_time") or "")}}],
+                    numberOfTrade=str(int(_to_float_inc(body.get("number_of_trade"), 0) or 0) or ""),
+                    maxProfit=str(_to_float_inc(body.get("max_profit"), 0) or 0) if _to_float_inc(body.get("max_profit"), 0) else "",
+                    maxLoss=str(_to_float_inc(body.get("max_loss"), 0) or 0) if _to_float_inc(body.get("max_loss"), 0) else "",
+                )
+                emitted = []
+                runner = _inc.RuleStrategyRunner(rule, emit=emitted.append, symbol="NIFTY", lot_size=65)
+                for c in _inc._rule_demo_candles():
+                    runner.on_candle(c)
+                out_sigs = [{"type": s.type_upper, "time": s.time_ist, "price": s.price_f, "exit_status": s.exit_status,
+                             "target": s.target_f, "stop_loss": s.stop_loss_f} for s in emitted]
+                return self._send(200, {"Status": True, "message": "Rule tested on demo candles", "condition": cond,
+                                        "display_condition": rule.display_condition(), "signals": out_sigs,
+                                        "realized_pnl": round(runner.realized_pnl, 2), "candles": 45,
+                                        "lote_size": 65})
+
+            return self._send(404, {"Status": False, "message": "Unknown Signal Copy endpoint: %s" % sub})
+        finally:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
     # ========================================================================
     # Broker / Demat connection (Set API Key + Live Trading toggle)
@@ -9911,13 +10927,15 @@ class Handler(BaseHTTPRequestHandler):
         if email and not EMAIL_RE.match(email):
             conn.close(); return self._send(200, {"Status": False, "message": "Enter a valid email address"})
         must_change = 0
+        generated_pw = False
         if str(password).strip():
             prob = password_problem(password)
             if prob:
                 conn.close(); return self._send(200, {"Status": False, "message": prob})
         else:
-            password = role + "123"
+            password = generate_temp_password(12)
             must_change = 1
+            generated_pw = True
         if conn.execute("SELECT id FROM users WHERE lower(username)=?", (username,)).fetchone():
             conn.close(); return self._send(200, {"Status": False, "message": "This username already exists"})
         cur = conn.execute("""INSERT INTO users (username,password,name,role,email,phone,subadmin_id,plan_id,account_type,service_end,live_trading,ip_address,wallet,created_at,must_change_password)
@@ -9927,7 +10945,11 @@ class Handler(BaseHTTPRequestHandler):
         conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
                      (user["name"] or user["username"], "SuperAdmin", "Created %s account @%s" % (role, username), now))
         conn.commit(); conn.close()
-        return self._send(200, {"Status": True, "message": "%s account created" % role.capitalize(), "id": uid})
+        msg = "%s account created" % role.capitalize()
+        if generated_pw:
+            msg += " — temporary password for @%s: %s (shown once; must change on first login)" % (username, password)
+        return self._send(200, {"Status": True, "message": msg, "id": uid,
+                                "temporary_password": password if generated_pw else ""})
 
     def api_sa_admin_delete(self, aid, user):
         if not self._sa_only(user):
@@ -12320,6 +13342,7 @@ def ensure_migrations(conn):
                     ("segment", "TEXT"), ("index_name", "TEXT"), ("data_source", "TEXT"), ("strategy_tag", "TEXT"), ("entry_spot", "REAL"),
                     ("signal_id", "INTEGER")])
     _add("signals", [("contract_symbol", "TEXT"), ("index_name", "TEXT"), ("trade_mode", "TEXT"), ("lots", "REAL"), ("lot_size", "REAL")])
+    _add("scripts", [("inc_rule_id", "INTEGER")])
     _add("sessions", [("expires_at", "TEXT"), ("last_seen", "TEXT"), ("ip", "TEXT")])
     _add("broker_accounts", [("broker_name", "TEXT"), ("userid", "TEXT"), ("api_key", "TEXT"), ("pwd", "TEXT"),
                              ("dob", "TEXT"), ("mobileno", "TEXT"), ("api_password", "TEXT"), ("auth_key", "TEXT"),
@@ -12387,9 +13410,10 @@ def ensure_migrations(conn):
     try:
         # seed SuperAdmin account (can manage admins, offers, permissions, branding, system settings)
         if not conn.execute("SELECT id FROM users WHERE role='superadmin' LIMIT 1").fetchone():
+            sa_pw = bootstrap_password("superadmin", "SUPERADMIN_PASSWORD")
             conn.execute("""INSERT INTO users (username,password,name,role,email,phone,subadmin_id,plan_id,account_type,service_end,live_trading,ip_address,wallet,created_at,must_change_password)
                           VALUES ('superadmin',?,'Super Admin','superadmin','super@aries.in','9800000000',NULL,NULL,'live','2030-01-01',0,'127.0.0.1',0,?,1)""",
-                         (hash_password("super123"), _now(0)))
+                         (hash_password(sa_pw), _now(0)))
         # default system/branding settings
         for k, v in [("active_theme", "default"), ("logo_url", ""), ("favicon_url", ""), ("brand_color", ""),
                      ("smtp_host", ""), ("smtp_port", "587"), ("smtp_user", ""), ("smtp_pass", ""), ("smtp_from", ""),
@@ -12441,13 +13465,22 @@ def main():
     conn.executescript(SCHEMA)
     ensure_migrations(conn)
     conn.commit()
+    try:
+        _inc_seed_data(conn)
+    except Exception:
+        pass
+    try:
+        _sync_increnzo_scripts(conn)
+        conn.commit()
+    except Exception:
+        pass
     conn.close()
     try:
         auto_off_live_trading()
     except Exception:
         pass
     print(f"  {COMPANY} clone panel running at http://localhost:{port}")
-    print("  Logins:  admin / admin123   |   subadmin / subadmin123   |   user / user123")
+    print("  Initial passwords are generated on first run (or set ADMIN_PASSWORD / SUBADMIN_PASSWORD / SUPERADMIN_PASSWORD).")
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     try:
         _threading.Thread(target=_live_trading_reset_loop, name="live-trading-daily-reset", daemon=True).start()
@@ -12471,6 +13504,10 @@ def main():
         pass
     try:
         _threading.Thread(target=_commodity_worker_loop, name="commodity-market-feed", daemon=True).start()
+    except Exception:
+        pass
+    try:
+        _threading.Thread(target=_inc_rule_worker_loop, name="inc-rule-worker", daemon=True).start()
     except Exception:
         pass
     try:
