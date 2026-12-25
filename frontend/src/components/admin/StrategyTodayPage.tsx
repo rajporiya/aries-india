@@ -387,6 +387,12 @@ export function StrategyTodayPage() {
       (activeFamily === 'ALL' || x.strategy_family === activeFamily) &&
       (!q || `${x.strategy_name} ${x.group_name} ${x.strategy_family} ${x.symbol}`.toLowerCase().includes(q)),
   )
+  const isInc = (x: StStrategy) => (x.strategy_family || '') === 'Increnzo_Strategy'
+  const mainRows = rows.filter((x) => !isInc(x))
+  const incRows = rows.filter(isInc)
+  const displayRows: (StStrategy & { __section?: string })[] = incRows.length
+    ? [...mainRows, { __section: 'Increnzo_Strategy' } as any, ...incRows]
+    : mainRows
 
   async function loadForDate(
     dateParam: string,
@@ -636,12 +642,28 @@ export function StrategyTodayPage() {
                   </TD>
                 </TR>
               ) : (
-                rows.map((x, i) => {
+                displayRows.map((x, i) => {
+                  if (x.__section) {
+                    return (
+                      <TR key="__inc_section" className="bg-slate-100/80 hover:bg-slate-100/80 dark:bg-slate-800/50">
+                        <TD colSpan={11} className="py-2">
+                          <span className="inline-flex items-center gap-2 text-[11.5px] font-bold uppercase tracking-[.6px] text-slate-500 dark:text-slate-400">
+                            <span className="inline-block size-2 rounded-full bg-slate-400" />
+                            Increnzo_Strategy
+                            <span className="font-medium normal-case tracking-normal text-slate-400">
+                              · {incRows.length} strateg{incRows.length === 1 ? 'y' : 'ies'}
+                            </span>
+                          </span>
+                        </TD>
+                      </TR>
+                    )
+                  }
                   const hasTrades = x.total_trades > 0
                   const pCls = x.pnl > 0 ? 'text-green' : x.pnl < 0 ? 'text-red' : ''
                   const wCls = x.win_rate >= 60 ? 'text-green' : x.win_rate > 0 && x.win_rate < 40 ? 'text-red' : ''
                   const rowKey = rowKeyOf(x.strategy_name, x.group_name)
                   const busy = busyRowKey === rowKey
+                  const rowNum = i < mainRows.length ? i + 1 : i
                   return (
                     <TR
                       key={x.key || rowKey + i}
@@ -649,7 +671,7 @@ export function StrategyTodayPage() {
                       title={`Click to open all trades of ${x.strategy_name}`}
                       onClick={() => void openStrategy(x.strategy_name, x.group_name)}
                     >
-                      <TD className="text-muted">{i + 1}</TD>
+                      <TD className="text-muted">{rowNum}</TD>
                       <TD>
                         <b>{x.strategy_name}</b>
                         {!!x.test_trades && (

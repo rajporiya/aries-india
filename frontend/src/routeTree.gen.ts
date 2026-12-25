@@ -39,6 +39,8 @@ import { Route as AppAdminPannelRouteImport } from './routes/_app/admin/pannel'
 import { Route as AppAdminQaRouteImport } from './routes/_app/admin/qa'
 import { Route as AppAdminReleaseUpdatesRouteImport } from './routes/_app/admin/release-updates'
 import { Route as AppAdminReportsRouteImport } from './routes/_app/admin/reports'
+import { Route as AppAdminRuleStrategiesRouteImport } from './routes/_app/admin/rule-strategies'
+import { Route as AppAdminSignalCopyRouteImport } from './routes/_app/admin/signal-copy'
 import { Route as AppAdminSignalsRouteImport } from './routes/_app/admin/signals'
 import { Route as AppAdminStrategyTodayRouteImport } from './routes/_app/admin/strategy-today'
 import { Route as AppAdminStrategyWinRateRouteImport } from './routes/_app/admin/strategy-win-rate'
@@ -77,13 +79,10 @@ import { Route as AppUserBacktestRouteImport } from './routes/_app/user/backtest
 import { Route as AppUserChangePasswordRouteImport } from './routes/_app/user/change-password'
 import { Route as AppUserCommodityRouteImport } from './routes/_app/user/commodity'
 import { Route as AppUserCommodityHistoryRouteImport } from './routes/_app/user/commodity-history'
-import { Route as AppUserCopyTradingRouteImport } from './routes/_app/user/copy-trading'
 import { Route as AppUserDashboardRouteImport } from './routes/_app/user/dashboard'
 import { Route as AppUserDiscriptionRouteImport } from './routes/_app/user/discription'
 import { Route as AppUserEditProfileRouteImport } from './routes/_app/user/edit-profile'
 import { Route as AppUserMarketRouteImport } from './routes/_app/user/market'
-import { Route as AppUserMasterAccountRouteImport } from './routes/_app/user/master-account'
-import { Route as AppUserMyFundsRouteImport } from './routes/_app/user/my-funds'
 import { Route as AppUserOptionChainRouteImport } from './routes/_app/user/option-chain'
 import { Route as AppUserPannelRouteImport } from './routes/_app/user/pannel'
 import { Route as AppUserPositionsRouteImport } from './routes/_app/user/positions'
@@ -91,13 +90,11 @@ import { Route as AppUserProfileRouteImport } from './routes/_app/user/profile'
 import { Route as AppUserProfitandlossRouteImport } from './routes/_app/user/profitandloss'
 import { Route as AppUserQaRouteImport } from './routes/_app/user/qa'
 import { Route as AppUserReleaseUpdatesRouteImport } from './routes/_app/user/release-updates'
-import { Route as AppUserScriptLogsRouteImport } from './routes/_app/user/script-logs'
-import { Route as AppUserServiceReportRouteImport } from './routes/_app/user/service-report'
+import { Route as AppUserSignalCopyRouteImport } from './routes/_app/user/signal-copy'
 import { Route as AppUserSubscribeRouteImport } from './routes/_app/user/subscribe'
 import { Route as AppUserTicketsRouteImport } from './routes/_app/user/tickets'
 import { Route as AppUserTradehistoryRouteImport } from './routes/_app/user/tradehistory'
 import { Route as AppUserTraderesponseRouteImport } from './routes/_app/user/traderesponse'
-import { Route as AppUserTransactionRequestsRouteImport } from './routes/_app/user/transaction-requests'
 import { Route as AppUserAllPlanRouteImport } from './routes/_app/user/all/plan'
 
 const IndexRoute = IndexRouteImport.update({
@@ -249,6 +246,16 @@ const AppAdminReleaseUpdatesRoute = AppAdminReleaseUpdatesRouteImport.update({
 const AppAdminReportsRoute = AppAdminReportsRouteImport.update({
   id: '/admin/reports',
   path: '/admin/reports',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminRuleStrategiesRoute = AppAdminRuleStrategiesRouteImport.update({
+  id: '/admin/rule-strategies',
+  path: '/admin/rule-strategies',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminSignalCopyRoute = AppAdminSignalCopyRouteImport.update({
+  id: '/admin/signal-copy',
+  path: '/admin/signal-copy',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAdminSignalsRoute = AppAdminSignalsRouteImport.update({
@@ -447,11 +454,6 @@ const AppUserCommodityHistoryRoute = AppUserCommodityHistoryRouteImport.update({
   path: '/user/commodity-history',
   getParentRoute: () => AppRoute,
 } as any)
-const AppUserCopyTradingRoute = AppUserCopyTradingRouteImport.update({
-  id: '/user/copy-trading',
-  path: '/user/copy-trading',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppUserDashboardRoute = AppUserDashboardRouteImport.update({
   id: '/user/dashboard',
   path: '/user/dashboard',
@@ -470,16 +472,6 @@ const AppUserEditProfileRoute = AppUserEditProfileRouteImport.update({
 const AppUserMarketRoute = AppUserMarketRouteImport.update({
   id: '/user/market',
   path: '/user/market',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppUserMasterAccountRoute = AppUserMasterAccountRouteImport.update({
-  id: '/user/master-account',
-  path: '/user/master-account',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppUserMyFundsRoute = AppUserMyFundsRouteImport.update({
-  id: '/user/my-funds',
-  path: '/user/my-funds',
   getParentRoute: () => AppRoute,
 } as any)
 const AppUserOptionChainRoute = AppUserOptionChainRouteImport.update({
@@ -517,14 +509,9 @@ const AppUserReleaseUpdatesRoute = AppUserReleaseUpdatesRouteImport.update({
   path: '/user/release-updates',
   getParentRoute: () => AppRoute,
 } as any)
-const AppUserScriptLogsRoute = AppUserScriptLogsRouteImport.update({
-  id: '/user/script-logs',
-  path: '/user/script-logs',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppUserServiceReportRoute = AppUserServiceReportRouteImport.update({
-  id: '/user/service-report',
-  path: '/user/service-report',
+const AppUserSignalCopyRoute = AppUserSignalCopyRouteImport.update({
+  id: '/user/signal-copy',
+  path: '/user/signal-copy',
   getParentRoute: () => AppRoute,
 } as any)
 const AppUserSubscribeRoute = AppUserSubscribeRouteImport.update({
@@ -547,12 +534,6 @@ const AppUserTraderesponseRoute = AppUserTraderesponseRouteImport.update({
   path: '/user/traderesponse',
   getParentRoute: () => AppRoute,
 } as any)
-const AppUserTransactionRequestsRoute =
-  AppUserTransactionRequestsRouteImport.update({
-    id: '/user/transaction-requests',
-    path: '/user/transaction-requests',
-    getParentRoute: () => AppRoute,
-  } as any)
 const AppUserAllPlanRoute = AppUserAllPlanRouteImport.update({
   id: '/user/all/plan',
   path: '/user/all/plan',
@@ -589,6 +570,8 @@ export interface FileRoutesByFullPath {
   '/admin/qa': typeof AppAdminQaRoute
   '/admin/release-updates': typeof AppAdminReleaseUpdatesRoute
   '/admin/reports': typeof AppAdminReportsRoute
+  '/admin/rule-strategies': typeof AppAdminRuleStrategiesRoute
+  '/admin/signal-copy': typeof AppAdminSignalCopyRoute
   '/admin/signals': typeof AppAdminSignalsRoute
   '/admin/strategy-today': typeof AppAdminStrategyTodayRoute
   '/admin/strategy-win-rate': typeof AppAdminStrategyWinRateRoute
@@ -627,13 +610,10 @@ export interface FileRoutesByFullPath {
   '/user/change-password': typeof AppUserChangePasswordRoute
   '/user/commodity': typeof AppUserCommodityRoute
   '/user/commodity-history': typeof AppUserCommodityHistoryRoute
-  '/user/copy-trading': typeof AppUserCopyTradingRoute
   '/user/dashboard': typeof AppUserDashboardRoute
   '/user/discription': typeof AppUserDiscriptionRoute
   '/user/edit-profile': typeof AppUserEditProfileRoute
   '/user/market': typeof AppUserMarketRoute
-  '/user/master-account': typeof AppUserMasterAccountRoute
-  '/user/my-funds': typeof AppUserMyFundsRoute
   '/user/option-chain': typeof AppUserOptionChainRoute
   '/user/pannel': typeof AppUserPannelRoute
   '/user/positions': typeof AppUserPositionsRoute
@@ -641,13 +621,11 @@ export interface FileRoutesByFullPath {
   '/user/profitandloss': typeof AppUserProfitandlossRoute
   '/user/qa': typeof AppUserQaRoute
   '/user/release-updates': typeof AppUserReleaseUpdatesRoute
-  '/user/script-logs': typeof AppUserScriptLogsRoute
-  '/user/service-report': typeof AppUserServiceReportRoute
+  '/user/signal-copy': typeof AppUserSignalCopyRoute
   '/user/subscribe': typeof AppUserSubscribeRoute
   '/user/tickets': typeof AppUserTicketsRoute
   '/user/tradehistory': typeof AppUserTradehistoryRoute
   '/user/traderesponse': typeof AppUserTraderesponseRoute
-  '/user/transaction-requests': typeof AppUserTransactionRequestsRoute
   '/user/all/plan': typeof AppUserAllPlanRoute
 }
 export interface FileRoutesByTo {
@@ -680,6 +658,8 @@ export interface FileRoutesByTo {
   '/admin/qa': typeof AppAdminQaRoute
   '/admin/release-updates': typeof AppAdminReleaseUpdatesRoute
   '/admin/reports': typeof AppAdminReportsRoute
+  '/admin/rule-strategies': typeof AppAdminRuleStrategiesRoute
+  '/admin/signal-copy': typeof AppAdminSignalCopyRoute
   '/admin/signals': typeof AppAdminSignalsRoute
   '/admin/strategy-today': typeof AppAdminStrategyTodayRoute
   '/admin/strategy-win-rate': typeof AppAdminStrategyWinRateRoute
@@ -718,13 +698,10 @@ export interface FileRoutesByTo {
   '/user/change-password': typeof AppUserChangePasswordRoute
   '/user/commodity': typeof AppUserCommodityRoute
   '/user/commodity-history': typeof AppUserCommodityHistoryRoute
-  '/user/copy-trading': typeof AppUserCopyTradingRoute
   '/user/dashboard': typeof AppUserDashboardRoute
   '/user/discription': typeof AppUserDiscriptionRoute
   '/user/edit-profile': typeof AppUserEditProfileRoute
   '/user/market': typeof AppUserMarketRoute
-  '/user/master-account': typeof AppUserMasterAccountRoute
-  '/user/my-funds': typeof AppUserMyFundsRoute
   '/user/option-chain': typeof AppUserOptionChainRoute
   '/user/pannel': typeof AppUserPannelRoute
   '/user/positions': typeof AppUserPositionsRoute
@@ -732,13 +709,11 @@ export interface FileRoutesByTo {
   '/user/profitandloss': typeof AppUserProfitandlossRoute
   '/user/qa': typeof AppUserQaRoute
   '/user/release-updates': typeof AppUserReleaseUpdatesRoute
-  '/user/script-logs': typeof AppUserScriptLogsRoute
-  '/user/service-report': typeof AppUserServiceReportRoute
+  '/user/signal-copy': typeof AppUserSignalCopyRoute
   '/user/subscribe': typeof AppUserSubscribeRoute
   '/user/tickets': typeof AppUserTicketsRoute
   '/user/tradehistory': typeof AppUserTradehistoryRoute
   '/user/traderesponse': typeof AppUserTraderesponseRoute
-  '/user/transaction-requests': typeof AppUserTransactionRequestsRoute
   '/user/all/plan': typeof AppUserAllPlanRoute
 }
 export interface FileRoutesById {
@@ -773,6 +748,8 @@ export interface FileRoutesById {
   '/_app/admin/qa': typeof AppAdminQaRoute
   '/_app/admin/release-updates': typeof AppAdminReleaseUpdatesRoute
   '/_app/admin/reports': typeof AppAdminReportsRoute
+  '/_app/admin/rule-strategies': typeof AppAdminRuleStrategiesRoute
+  '/_app/admin/signal-copy': typeof AppAdminSignalCopyRoute
   '/_app/admin/signals': typeof AppAdminSignalsRoute
   '/_app/admin/strategy-today': typeof AppAdminStrategyTodayRoute
   '/_app/admin/strategy-win-rate': typeof AppAdminStrategyWinRateRoute
@@ -811,13 +788,10 @@ export interface FileRoutesById {
   '/_app/user/change-password': typeof AppUserChangePasswordRoute
   '/_app/user/commodity': typeof AppUserCommodityRoute
   '/_app/user/commodity-history': typeof AppUserCommodityHistoryRoute
-  '/_app/user/copy-trading': typeof AppUserCopyTradingRoute
   '/_app/user/dashboard': typeof AppUserDashboardRoute
   '/_app/user/discription': typeof AppUserDiscriptionRoute
   '/_app/user/edit-profile': typeof AppUserEditProfileRoute
   '/_app/user/market': typeof AppUserMarketRoute
-  '/_app/user/master-account': typeof AppUserMasterAccountRoute
-  '/_app/user/my-funds': typeof AppUserMyFundsRoute
   '/_app/user/option-chain': typeof AppUserOptionChainRoute
   '/_app/user/pannel': typeof AppUserPannelRoute
   '/_app/user/positions': typeof AppUserPositionsRoute
@@ -825,13 +799,11 @@ export interface FileRoutesById {
   '/_app/user/profitandloss': typeof AppUserProfitandlossRoute
   '/_app/user/qa': typeof AppUserQaRoute
   '/_app/user/release-updates': typeof AppUserReleaseUpdatesRoute
-  '/_app/user/script-logs': typeof AppUserScriptLogsRoute
-  '/_app/user/service-report': typeof AppUserServiceReportRoute
+  '/_app/user/signal-copy': typeof AppUserSignalCopyRoute
   '/_app/user/subscribe': typeof AppUserSubscribeRoute
   '/_app/user/tickets': typeof AppUserTicketsRoute
   '/_app/user/tradehistory': typeof AppUserTradehistoryRoute
   '/_app/user/traderesponse': typeof AppUserTraderesponseRoute
-  '/_app/user/transaction-requests': typeof AppUserTransactionRequestsRoute
   '/_app/user/all/plan': typeof AppUserAllPlanRoute
 }
 export interface FileRouteTypes {
@@ -866,6 +838,8 @@ export interface FileRouteTypes {
     | '/admin/qa'
     | '/admin/release-updates'
     | '/admin/reports'
+    | '/admin/rule-strategies'
+    | '/admin/signal-copy'
     | '/admin/signals'
     | '/admin/strategy-today'
     | '/admin/strategy-win-rate'
@@ -904,13 +878,10 @@ export interface FileRouteTypes {
     | '/user/change-password'
     | '/user/commodity'
     | '/user/commodity-history'
-    | '/user/copy-trading'
     | '/user/dashboard'
     | '/user/discription'
     | '/user/edit-profile'
     | '/user/market'
-    | '/user/master-account'
-    | '/user/my-funds'
     | '/user/option-chain'
     | '/user/pannel'
     | '/user/positions'
@@ -918,13 +889,11 @@ export interface FileRouteTypes {
     | '/user/profitandloss'
     | '/user/qa'
     | '/user/release-updates'
-    | '/user/script-logs'
-    | '/user/service-report'
+    | '/user/signal-copy'
     | '/user/subscribe'
     | '/user/tickets'
     | '/user/tradehistory'
     | '/user/traderesponse'
-    | '/user/transaction-requests'
     | '/user/all/plan'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -957,6 +926,8 @@ export interface FileRouteTypes {
     | '/admin/qa'
     | '/admin/release-updates'
     | '/admin/reports'
+    | '/admin/rule-strategies'
+    | '/admin/signal-copy'
     | '/admin/signals'
     | '/admin/strategy-today'
     | '/admin/strategy-win-rate'
@@ -995,13 +966,10 @@ export interface FileRouteTypes {
     | '/user/change-password'
     | '/user/commodity'
     | '/user/commodity-history'
-    | '/user/copy-trading'
     | '/user/dashboard'
     | '/user/discription'
     | '/user/edit-profile'
     | '/user/market'
-    | '/user/master-account'
-    | '/user/my-funds'
     | '/user/option-chain'
     | '/user/pannel'
     | '/user/positions'
@@ -1009,13 +977,11 @@ export interface FileRouteTypes {
     | '/user/profitandloss'
     | '/user/qa'
     | '/user/release-updates'
-    | '/user/script-logs'
-    | '/user/service-report'
+    | '/user/signal-copy'
     | '/user/subscribe'
     | '/user/tickets'
     | '/user/tradehistory'
     | '/user/traderesponse'
-    | '/user/transaction-requests'
     | '/user/all/plan'
   id:
     | '__root__'
@@ -1049,6 +1015,8 @@ export interface FileRouteTypes {
     | '/_app/admin/qa'
     | '/_app/admin/release-updates'
     | '/_app/admin/reports'
+    | '/_app/admin/rule-strategies'
+    | '/_app/admin/signal-copy'
     | '/_app/admin/signals'
     | '/_app/admin/strategy-today'
     | '/_app/admin/strategy-win-rate'
@@ -1087,13 +1055,10 @@ export interface FileRouteTypes {
     | '/_app/user/change-password'
     | '/_app/user/commodity'
     | '/_app/user/commodity-history'
-    | '/_app/user/copy-trading'
     | '/_app/user/dashboard'
     | '/_app/user/discription'
     | '/_app/user/edit-profile'
     | '/_app/user/market'
-    | '/_app/user/master-account'
-    | '/_app/user/my-funds'
     | '/_app/user/option-chain'
     | '/_app/user/pannel'
     | '/_app/user/positions'
@@ -1101,13 +1066,11 @@ export interface FileRouteTypes {
     | '/_app/user/profitandloss'
     | '/_app/user/qa'
     | '/_app/user/release-updates'
-    | '/_app/user/script-logs'
-    | '/_app/user/service-report'
+    | '/_app/user/signal-copy'
     | '/_app/user/subscribe'
     | '/_app/user/tickets'
     | '/_app/user/tradehistory'
     | '/_app/user/traderesponse'
-    | '/_app/user/transaction-requests'
     | '/_app/user/all/plan'
   fileRoutesById: FileRoutesById
 }
@@ -1329,6 +1292,20 @@ declare module '@tanstack/react-router' {
       path: '/admin/reports'
       fullPath: '/admin/reports'
       preLoaderRoute: typeof AppAdminReportsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/rule-strategies': {
+      id: '/_app/admin/rule-strategies'
+      path: '/admin/rule-strategies'
+      fullPath: '/admin/rule-strategies'
+      preLoaderRoute: typeof AppAdminRuleStrategiesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/signal-copy': {
+      id: '/_app/admin/signal-copy'
+      path: '/admin/signal-copy'
+      fullPath: '/admin/signal-copy'
+      preLoaderRoute: typeof AppAdminSignalCopyRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/admin/signals': {
@@ -1597,13 +1574,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppUserCommodityHistoryRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/user/copy-trading': {
-      id: '/_app/user/copy-trading'
-      path: '/user/copy-trading'
-      fullPath: '/user/copy-trading'
-      preLoaderRoute: typeof AppUserCopyTradingRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/user/dashboard': {
       id: '/_app/user/dashboard'
       path: '/user/dashboard'
@@ -1630,20 +1600,6 @@ declare module '@tanstack/react-router' {
       path: '/user/market'
       fullPath: '/user/market'
       preLoaderRoute: typeof AppUserMarketRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/user/master-account': {
-      id: '/_app/user/master-account'
-      path: '/user/master-account'
-      fullPath: '/user/master-account'
-      preLoaderRoute: typeof AppUserMasterAccountRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/user/my-funds': {
-      id: '/_app/user/my-funds'
-      path: '/user/my-funds'
-      fullPath: '/user/my-funds'
-      preLoaderRoute: typeof AppUserMyFundsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/user/option-chain': {
@@ -1695,18 +1651,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppUserReleaseUpdatesRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/user/script-logs': {
-      id: '/_app/user/script-logs'
-      path: '/user/script-logs'
-      fullPath: '/user/script-logs'
-      preLoaderRoute: typeof AppUserScriptLogsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/user/service-report': {
-      id: '/_app/user/service-report'
-      path: '/user/service-report'
-      fullPath: '/user/service-report'
-      preLoaderRoute: typeof AppUserServiceReportRouteImport
+    '/_app/user/signal-copy': {
+      id: '/_app/user/signal-copy'
+      path: '/user/signal-copy'
+      fullPath: '/user/signal-copy'
+      preLoaderRoute: typeof AppUserSignalCopyRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/user/subscribe': {
@@ -1735,13 +1684,6 @@ declare module '@tanstack/react-router' {
       path: '/user/traderesponse'
       fullPath: '/user/traderesponse'
       preLoaderRoute: typeof AppUserTraderesponseRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/user/transaction-requests': {
-      id: '/_app/user/transaction-requests'
-      path: '/user/transaction-requests'
-      fullPath: '/user/transaction-requests'
-      preLoaderRoute: typeof AppUserTransactionRequestsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/user/all/plan': {
@@ -1780,6 +1722,8 @@ interface AppRouteChildren {
   AppAdminQaRoute: typeof AppAdminQaRoute
   AppAdminReleaseUpdatesRoute: typeof AppAdminReleaseUpdatesRoute
   AppAdminReportsRoute: typeof AppAdminReportsRoute
+  AppAdminRuleStrategiesRoute: typeof AppAdminRuleStrategiesRoute
+  AppAdminSignalCopyRoute: typeof AppAdminSignalCopyRoute
   AppAdminSignalsRoute: typeof AppAdminSignalsRoute
   AppAdminStrategyTodayRoute: typeof AppAdminStrategyTodayRoute
   AppAdminStrategyWinRateRoute: typeof AppAdminStrategyWinRateRoute
@@ -1818,13 +1762,10 @@ interface AppRouteChildren {
   AppUserChangePasswordRoute: typeof AppUserChangePasswordRoute
   AppUserCommodityRoute: typeof AppUserCommodityRoute
   AppUserCommodityHistoryRoute: typeof AppUserCommodityHistoryRoute
-  AppUserCopyTradingRoute: typeof AppUserCopyTradingRoute
   AppUserDashboardRoute: typeof AppUserDashboardRoute
   AppUserDiscriptionRoute: typeof AppUserDiscriptionRoute
   AppUserEditProfileRoute: typeof AppUserEditProfileRoute
   AppUserMarketRoute: typeof AppUserMarketRoute
-  AppUserMasterAccountRoute: typeof AppUserMasterAccountRoute
-  AppUserMyFundsRoute: typeof AppUserMyFundsRoute
   AppUserOptionChainRoute: typeof AppUserOptionChainRoute
   AppUserPannelRoute: typeof AppUserPannelRoute
   AppUserPositionsRoute: typeof AppUserPositionsRoute
@@ -1832,13 +1773,11 @@ interface AppRouteChildren {
   AppUserProfitandlossRoute: typeof AppUserProfitandlossRoute
   AppUserQaRoute: typeof AppUserQaRoute
   AppUserReleaseUpdatesRoute: typeof AppUserReleaseUpdatesRoute
-  AppUserScriptLogsRoute: typeof AppUserScriptLogsRoute
-  AppUserServiceReportRoute: typeof AppUserServiceReportRoute
+  AppUserSignalCopyRoute: typeof AppUserSignalCopyRoute
   AppUserSubscribeRoute: typeof AppUserSubscribeRoute
   AppUserTicketsRoute: typeof AppUserTicketsRoute
   AppUserTradehistoryRoute: typeof AppUserTradehistoryRoute
   AppUserTraderesponseRoute: typeof AppUserTraderesponseRoute
-  AppUserTransactionRequestsRoute: typeof AppUserTransactionRequestsRoute
   AppUserAllPlanRoute: typeof AppUserAllPlanRoute
 }
 
@@ -1868,6 +1807,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppAdminQaRoute: AppAdminQaRoute,
   AppAdminReleaseUpdatesRoute: AppAdminReleaseUpdatesRoute,
   AppAdminReportsRoute: AppAdminReportsRoute,
+  AppAdminRuleStrategiesRoute: AppAdminRuleStrategiesRoute,
+  AppAdminSignalCopyRoute: AppAdminSignalCopyRoute,
   AppAdminSignalsRoute: AppAdminSignalsRoute,
   AppAdminStrategyTodayRoute: AppAdminStrategyTodayRoute,
   AppAdminStrategyWinRateRoute: AppAdminStrategyWinRateRoute,
@@ -1906,13 +1847,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppUserChangePasswordRoute: AppUserChangePasswordRoute,
   AppUserCommodityRoute: AppUserCommodityRoute,
   AppUserCommodityHistoryRoute: AppUserCommodityHistoryRoute,
-  AppUserCopyTradingRoute: AppUserCopyTradingRoute,
   AppUserDashboardRoute: AppUserDashboardRoute,
   AppUserDiscriptionRoute: AppUserDiscriptionRoute,
   AppUserEditProfileRoute: AppUserEditProfileRoute,
   AppUserMarketRoute: AppUserMarketRoute,
-  AppUserMasterAccountRoute: AppUserMasterAccountRoute,
-  AppUserMyFundsRoute: AppUserMyFundsRoute,
   AppUserOptionChainRoute: AppUserOptionChainRoute,
   AppUserPannelRoute: AppUserPannelRoute,
   AppUserPositionsRoute: AppUserPositionsRoute,
@@ -1920,13 +1858,11 @@ const AppRouteChildren: AppRouteChildren = {
   AppUserProfitandlossRoute: AppUserProfitandlossRoute,
   AppUserQaRoute: AppUserQaRoute,
   AppUserReleaseUpdatesRoute: AppUserReleaseUpdatesRoute,
-  AppUserScriptLogsRoute: AppUserScriptLogsRoute,
-  AppUserServiceReportRoute: AppUserServiceReportRoute,
+  AppUserSignalCopyRoute: AppUserSignalCopyRoute,
   AppUserSubscribeRoute: AppUserSubscribeRoute,
   AppUserTicketsRoute: AppUserTicketsRoute,
   AppUserTradehistoryRoute: AppUserTradehistoryRoute,
   AppUserTraderesponseRoute: AppUserTraderesponseRoute,
-  AppUserTransactionRequestsRoute: AppUserTransactionRequestsRoute,
   AppUserAllPlanRoute: AppUserAllPlanRoute,
 }
 

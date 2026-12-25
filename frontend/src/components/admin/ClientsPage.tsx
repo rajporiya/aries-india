@@ -774,7 +774,7 @@ export function ClientsPage() {
               <Input
                 type="text"
                 value={form.password}
-                placeholder={editClient ? 'Leave blank to keep same' : 'default: client123'}
+                placeholder={editClient ? 'Leave blank to keep same' : 'Leave blank to auto-generate'}
                 autoComplete="off"
                 onChange={(e) => setField('password', e.target.value)}
               />

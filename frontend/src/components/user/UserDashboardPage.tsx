@@ -22,7 +22,7 @@ import { FormGrid, KpiCard, KpiGrid, TagChip } from '@/components/shared/Primiti
    CHARTING PLATFORM BOT — NSE_Option / BSE_Option setting cards
    ======================================================================== */
 
-const FAMILY_ORDER = ['Scalping', 'Option Strategy', 'Pattern', 'Golden Strategy', 'ChartingPlatform']
+const FAMILY_ORDER = ['Scalping', 'Option Strategy', 'Pattern', 'Golden Strategy', 'ChartingPlatform', 'Increnzo_Strategy']
 
 const SCALPING_STRATEGIES = ['One Directional', 'Multi Directional', 'Multi_Conditional', 'Fixed Price']
 

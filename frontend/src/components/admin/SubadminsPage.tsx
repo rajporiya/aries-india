@@ -216,7 +216,7 @@ export function SubadminsPage() {
             <Input
               type="text"
               value={form.password}
-              placeholder="default: subadmin123"
+              placeholder="Leave blank to auto-generate"
               autoComplete="off"
               onChange={(e) => setField('password', e.target.value)}
             />

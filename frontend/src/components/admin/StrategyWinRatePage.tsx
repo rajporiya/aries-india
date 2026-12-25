@@ -128,7 +128,7 @@ interface WrDialog {
   detail: WrDetail | null
 }
 
-const FAMILIES = ['ALL', 'Scalping', 'Option Strategy', 'Pattern', 'Golden Strategy', 'ChartingPlatform', 'Other']
+const FAMILIES = ['ALL', 'Scalping', 'Option Strategy', 'Pattern', 'Golden Strategy', 'ChartingPlatform', 'Increnzo_Strategy', 'Other']
 
 const WR_REASON_BADGE: Record<string, BadgeVariant> = {
   TARGET: 'green',
@@ -556,6 +556,13 @@ export function StrategyWinRatePage() {
     return rows
   }, [strategies, activeFamily, search, sortKey, sortDir])
 
+  const isIncRow = (x: WrStrategy) => (x.strategy_family || '') === 'Increnzo_Strategy'
+  const mainRows = filtered.filter((x) => !isIncRow(x))
+  const incRows = filtered.filter(isIncRow)
+  const displayRows: (WrStrategy & { __section?: string })[] = incRows.length
+    ? [...mainRows, { __section: 'Increnzo_Strategy' } as any, ...incRows]
+    : mainRows
+
   const sortBy = (key: string) => {
     if (sortKey === key) setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
     else {
@@ -798,12 +805,28 @@ export function StrategyWinRatePage() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((x, i) => {
+                displayRows.map((x, i) => {
+                  if (x.__section) {
+                    return (
+                      <TR key="__inc_section" className="bg-slate-100/80 hover:bg-slate-100/80 dark:bg-slate-800/50">
+                        <TD colSpan={16} className="py-2">
+                          <span className="inline-flex items-center gap-2 text-[11.5px] font-bold uppercase tracking-[.6px] text-slate-500 dark:text-slate-400">
+                            <span className="inline-block size-2 rounded-full bg-slate-400" />
+                            Increnzo_Strategy
+                            <span className="font-medium normal-case tracking-normal text-slate-400">
+                              · {incRows.length} strateg{incRows.length === 1 ? 'y' : 'ies'}
+                            </span>
+                          </span>
+                        </TD>
+                      </TR>
+                    )
+                  }
                   const allPnl = Number(x.pnl || 0)
                   const tdPnl = Number(x.today_pnl || 0)
+                  const rowNum = i < mainRows.length ? i + 1 : i
                   return (
                     <TR key={x.key} className="align-top">
-                      <TD className="text-muted">{i + 1}</TD>
+                      <TD className="text-muted">{rowNum}</TD>
                       <TD>
                         <b className="text-ink">{x.strategy_name}</b>
                         {x.configured ? (

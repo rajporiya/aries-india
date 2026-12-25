@@ -30,7 +30,7 @@ export interface User {
   [key: string]: unknown
 }
 
-export const FAMILY_ORDER = ['Scalping', 'Option Strategy', 'Pattern', 'Golden Strategy', 'ChartingPlatform']
+export const FAMILY_ORDER = ['Scalping', 'Option Strategy', 'Pattern', 'Golden Strategy', 'ChartingPlatform', 'Increnzo_Strategy']
 export const ALL_FAMILIES = ['All', ...FAMILY_ORDER]
 
 export const SCALPING_STRATEGIES = ['One Directional', 'Multi Directional', 'Multi_Conditional', 'Fixed Price']
