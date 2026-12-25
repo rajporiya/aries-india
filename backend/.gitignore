@@ -27,6 +27,7 @@ dist/
 *.db
 *.sqlite
 *.sqlite3
+aries.secret.key
 
 # Logs
 *.log
