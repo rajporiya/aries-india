@@ -1,0 +1,2 @@
+cd frontend && npm run typecheck
+cd .. && python -m compileall -q backend
