@@ -1,88 +1,144 @@
-# ==============================
-# Python Backend
-# ==============================
 
+# ==============================
+# Python Cache & Build
+# ==============================
 __pycache__/
 *.py[cod]
 *$py.class
-
-# Virtual Environments
-venv/
-env/
-.venv/
-ENV/
-
-# Python Build
+*.so
+.Python
 build/
 dist/
 *.egg-info/
 .eggs/
 
-# Environment Variables
+# ==============================
+# Virtual Environments
+# ==============================
+venv/
+env/
+.venv/
+ENV/
+vite-trading-venv/
+**/vite-trading-venv/
+**/vibe-trading-venv/
+
+# ==============================
+# Environment & Secrets
+# ==============================
 .env
 .env.*
 !.env.example
+*.secret
+*.secret.key
+secrets/
+*.pem
+*.key
 
+# ==============================
+# Node.js
+# ==============================
+node_modules/
+**/node_modules/
+
+# Node Build Files
+**/dist/
+**/build/
+coverage/
+.npm/
+.eslintcache
+
+# ==============================
 # Database
+# ==============================
 *.db
 *.sqlite
 *.sqlite3
-aries.secret.key
 
+# ==============================
 # Logs
+# ==============================
 *.log
 logs/
-
-# Python Testing
-.pytest_cache/
-.coverage
-htmlcov/
-.mypy_cache/
-.ruff_cache/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
 
 # ==============================
-# Frontend - React / Vite
+# IDE & Editor
 # ==============================
-
-node_modules/
-dist/
-build/
-
-# Environment Variables
-.env
-.env.*
-!.env.example
-
-# Vite
-.vite/
-
-# TanStack
-.tanstack/
-
-# ==============================
-# IDE & Editors
-# ==============================
-
 .vscode/*
 !.vscode/extensions.json
-!.vscode/settings.json
-
 .idea/
 *.swp
 *.swo
 
 # ==============================
-# Operating System
+# OS Files
 # ==============================
-
 .DS_Store
 Thumbs.db
 desktop.ini
 
 # ==============================
-# Generated Files
+# Python Tools
 # ==============================
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
 
+# ==============================
+# Temporary Files
+# ==============================
+tmp/
+temp/
 *.tmp
 *.bak
-*.cache
+
+
+
+# Python virtual environment
+backend/tools/vibe-trading-venv/
+**/vite-trading-venv/
+**/venv/
+**/.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node dependencies
+node_modules/
+**/node_modules/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+*.secret
+*.secret.key
+*.pem
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Build files
+dist/
+build/
+coverage/
+
+# Logs
+*.log
+logs/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
