@@ -226,6 +226,12 @@ CREATE TABLE IF NOT EXISTS ai_research (
     error TEXT, exit_code INTEGER, duration_ms INTEGER, input_tokens INTEGER, output_tokens INTEGER,
     created_at TEXT, completed_at TEXT
 );
+CREATE TABLE IF NOT EXISTS vibe_trading_jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, prompt TEXT,
+    status TEXT DEFAULT 'RUNNING', provider TEXT, model TEXT, answer TEXT, tools TEXT, usage TEXT,
+    error TEXT, run_id TEXT, session_id TEXT, run_dir TEXT, exit_code INTEGER, duration_ms INTEGER,
+    input_tokens INTEGER, output_tokens INTEGER, created_at TEXT, completed_at TEXT
+);
 CREATE TABLE IF NOT EXISTS payments (
     id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, plan_id INTEGER, plan_name TEXT, amount REAL DEFAULT 0,
     gateway TEXT DEFAULT 'razorpay', gateway_order_id TEXT, gateway_payment_id TEXT, status TEXT DEFAULT 'CREATED',
@@ -2626,6 +2632,36 @@ def _write_env_file(data):
         pass
 
 
+def _ai_key_for_provider(provider, envf=None):
+    """Saved or environment API key for one provider (never returned to the browser)."""
+    if provider not in AI_PROVIDER_KEYS:
+        return ""
+    var = AI_PROVIDER_KEYS[provider][0]
+    envf = envf if envf is not None else _read_env_file()
+    return (envf.get(var) or os.environ.get(var) or "").strip()
+
+
+def _ai_model_ref(provider, model):
+    """CLI model reference ``provider/model`` for any provider.
+
+    Blank model -> first curated suggestion (provider default). OpenAI-compatible
+    servers keep their own model id (slashes included) after the provider prefix.
+    """
+    m = (model or "").strip()
+    if not m and provider in AI_MODEL_SUGGESTIONS and AI_MODEL_SUGGESTIONS[provider]:
+        m = AI_MODEL_SUGGESTIONS[provider][0]
+    if not m:
+        return ""
+    if provider == "openai-compatible":
+        if m.lower().startswith("openai-compatible/"):
+            m = m[len("openai-compatible/"):]
+        return "openai-compatible/" + m
+    prefix = provider + "/"
+    if m.startswith(prefix):
+        return m
+    return prefix + m
+
+
 def _ai_config():
     envf = _read_env_file()
     provider = (envf.get("AI_PROVIDER") or "").strip().lower()
@@ -2653,6 +2689,58 @@ def _ai_config():
         configured = bool(provider and key)
     return {"provider": provider, "key_var": key_var, "key": key, "model": model, "base_url": base_url,
             "reasoning": reasoning, "time_limit": time_limit, "configured": configured}
+
+
+def _ai_run_config(body):
+    """Resolve the provider/model/key/base URL for ONE run.
+
+    Per-run fields from the request win; anything omitted falls back to the saved
+    Settings (.env) so a user can pick any AI + model for each research run.
+    Returns (cfg, error_message).
+    """
+    saved = _ai_config()
+    envf = _read_env_file()
+    provider = str(body.get("provider") or saved.get("provider") or "").strip().lower()
+    if provider not in AI_PROVIDER_KEYS:
+        return None, "Please choose a valid AI provider"
+    key = str(body.get("api_key") or "").strip()
+    if not key:
+        key = _ai_key_for_provider(provider, envf)
+    model = str(body.get("model") or "").strip()
+    if not model and provider == saved.get("provider"):
+        model = saved.get("model") or ""
+    model_ref = _ai_model_ref(provider, model)
+    base_url = str(body.get("base_url") or "").strip().rstrip("/")
+    if provider == "openai-compatible":
+        if not base_url and saved.get("provider") == provider:
+            base_url = saved.get("base_url") or ""
+        if not base_url:
+            return None, "Base URL is required for an OpenAI-compatible server (e.g. http://localhost:11434/v1)"
+        if not model_ref:
+            return None, "Model name is required for an OpenAI-compatible server"
+    else:
+        base_url = ""
+        if not key:
+            label = AI_PROVIDER_KEYS[provider][1]
+            return None, "API key is required for " + label + " — enter it in the run form or save it in Settings"
+    raw_reasoning = body.get("reasoning") if body.get("reasoning") is not None else saved.get("reasoning")
+    reasoning = str(raw_reasoning or "").strip().lower()
+    if reasoning not in ("", "none", "minimal", "low", "medium", "high", "xhigh", "max"):
+        reasoning = ""
+    prefix = provider + "/"
+    model_display = model_ref[len(prefix):] if model_ref.startswith(prefix) else model_ref
+    cfg = {
+        "provider": provider,
+        "key_var": AI_PROVIDER_KEYS[provider][0],
+        "key": key,
+        "model": model_ref,
+        "model_display": model_display,
+        "base_url": base_url,
+        "reasoning": reasoning,
+        "time_limit": saved.get("time_limit") or "5m",
+        "configured": True,
+    }
+    return cfg, None
 
 
 def _ai_cli_info():
@@ -2746,16 +2834,15 @@ def _ai_subprocess_env(cfg):
         var = AI_PROVIDER_KEYS[prov][0]
         if cfg.get("key"):
             env[var] = cfg["key"]
+        else:
+            env.pop(var, None)
         if prov == "openai-compatible":
             if cfg.get("base_url"):
                 env["TRADINGAGENTS_BASE_URL"] = cfg["base_url"]
         else:
             env.pop("TRADINGAGENTS_BASE_URL", None)
     if cfg.get("model"):
-        m = cfg["model"]
-        if prov == "openai-compatible" and m.lower().startswith("openai-compatible/"):
-            m = m[len("openai-compatible/"):]
-        env["TRADINGAGENTS_MODEL"] = m
+        env["TRADINGAGENTS_MODEL"] = cfg["model"]
     else:
         env.pop("TRADINGAGENTS_MODEL", None)
     return env
@@ -2770,6 +2857,8 @@ def _ai_run_job(job_id, prompt, cfg, time_limit):
         custom = os.environ.get("TRADINGAGENTS_CMD", "").strip()
         base_cmd = _shlex.split(custom, posix=False) if custom else ["node", AI_CLI_MAIN]
         cmd = list(base_cmd) + ["-p", prompt, "--json"]
+        if cfg.get("model"):
+            cmd += ["--model", str(cfg["model"])]
         if cfg.get("reasoning"):
             cmd += ["--reasoning", cfg["reasoning"]]
         if time_limit:
@@ -2849,6 +2938,467 @@ def _ai_run_job(job_id, prompt, cfg, time_limit):
         conn.execute("UPDATE ai_research SET status=?, answer=?, sources=?, events=?, error=?, exit_code=?, duration_ms=?, input_tokens=?, output_tokens=?, completed_at=? WHERE id=?",
                      (status, answer, json.dumps(sources), json.dumps(events[-250:]), error[:2000], exit_code,
                       int(duration_ms), in_tok, out_tok, _now(0), job_id))
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+
+# ============================================================================
+# Vibe Trading — HKUDS/Vibe-Trading (GitHub repo) CLI integration
+# Dynamic AI provider/model selection, saved jobs and reports.
+# ============================================================================
+import glob as _glob
+import shutil as _shutil
+
+VT_REPO_URL = "https://github.com/HKUDS/Vibe-Trading"
+VT_HOME = os.path.join(BACKEND_DIR, "vibe-trading-data")
+VT_ENV_PATH = os.path.join(BACKEND_DIR, "vibe-trading.env")
+VT_VENV_DIR = os.path.join(BACKEND_DIR, "tools", "vibe-trading-venv")
+VT_PROVIDER_JSON = os.path.join(BACKEND_DIR, "vibe_trading_providers.json")
+VT_REASONING_CHOICES = ("", "none", "minimal", "low", "medium", "high", "xhigh", "max")
+VT_SAMPLE_PROMPTS = [
+    {"label": "Backtest BTC-USDT MA crossover", "prompt": "Backtest a BTC-USDT 20/50 moving-average crossover for 2024. Compare it with buy-and-hold and report maximum drawdown."},
+    {"label": "Analyze AAPL momentum", "prompt": "Analyze AAPL momentum over the last 6 months and summarize trend, volatility and key risks."},
+    {"label": "Compare AAPL vs MSFT", "prompt": "Compare AAPL and MSFT over 2024. Which month accounts for the largest gap in returns?"},
+    {"label": "NIFTY market brief", "prompt": "Give me a concise market brief on NIFTY 50: trend, support/resistance and key risks."},
+    {"label": "RSI mean-reversion backtest", "prompt": "Backtest a simple RSI mean-reversion strategy on RELIANCE.NS for 2024 and report returns, Sharpe and max drawdown."},
+]
+VT_FALLBACK_PROVIDERS = [
+    {"name": "openai", "label": "OpenAI", "api_key_env": "OPENAI_API_KEY", "base_url_env": "OPENAI_BASE_URL",
+     "default_model": "gpt-5.5", "default_base_url": "https://api.openai.com/v1", "api_key_required": True,
+     "model_options": ["gpt-5.5", "gpt-5.5-pro", "gpt-5.5-instant"]},
+    {"name": "custom", "label": "Custom OpenAI-compatible endpoint", "api_key_env": "OPENAI_API_KEY",
+     "base_url_env": "OPENAI_BASE_URL", "default_model": "", "default_base_url": "", "api_key_required": False,
+     "runtime_provider": "openai", "model_options": []},
+]
+
+
+def _vt_load_catalog():
+    try:
+        with open(VT_PROVIDER_JSON, encoding="utf-8") as fh:
+            rows = json.load(fh)
+        if isinstance(rows, list) and rows:
+            return [r for r in rows if isinstance(r, dict) and r.get("name")]
+    except Exception:
+        pass
+    return list(VT_FALLBACK_PROVIDERS)
+
+
+VT_PROVIDERS = _vt_load_catalog()
+VT_PROVIDER_MAP = {str(p.get("name")): p for p in VT_PROVIDERS}
+_VT_CLI_INFO = {"version": None}
+_VT_RUN_LOCK = _threading.Lock()
+
+
+def _vt_read_env():
+    out = {}
+    if os.path.isfile(VT_ENV_PATH):
+        try:
+            for line in open(VT_ENV_PATH, encoding="utf-8"):
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip()
+                v = v.strip()
+                if len(v) >= 2 and v[0] == v[-1] and v[0] in ('"', "'"):
+                    v = v[1:-1]
+                if k:
+                    out[k] = v
+        except Exception:
+            pass
+    return out
+
+
+def _vt_write_env(data):
+    try:
+        lines = ["# Aries Vibe Trading settings (HKUDS/Vibe-Trading) - stored on your server only"]
+        for k in sorted(data.keys()):
+            v = str(data[k])
+            if "\n" in v or "\r" in v:
+                continue
+            lines.append(k + "=" + v)
+        open(VT_ENV_PATH, "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
+    except Exception:
+        pass
+
+
+def _vt_config():
+    raw = _vt_read_env()
+    provider = (raw.get("VT_PROVIDER") or "").strip().lower()
+    entry = VT_PROVIDER_MAP.get(provider) or {}
+    if not entry:
+        provider = ""
+    key = raw.get("VT_API_KEY") or ""
+    model = (raw.get("VT_MODEL") or "").strip()
+    base_url = (raw.get("VT_BASE_URL") or "").strip()
+    reasoning = (raw.get("VT_REASONING") or "").strip().lower()
+    if reasoning not in VT_REASONING_CHOICES:
+        reasoning = ""
+    try:
+        timeout = int(float(raw.get("VT_TIMEOUT") or 300))
+    except Exception:
+        timeout = 300
+    timeout = max(30, min(3600, timeout))
+    try:
+        max_iter = int(float(raw.get("VT_MAX_ITER") or 25))
+    except Exception:
+        max_iter = 25
+    max_iter = max(1, min(100, max_iter))
+    configured = False
+    if provider and entry and model:
+        if provider == "custom":
+            configured = bool(model and base_url)
+        elif entry.get("api_key_required", True):
+            configured = bool(key)
+        else:
+            configured = True
+    return {"provider": provider, "provider_label": entry.get("label") or provider, "key": key,
+            "model": model, "base_url": base_url, "reasoning": reasoning, "timeout": timeout,
+            "max_iter": max_iter, "configured": configured}
+
+
+def _vt_base_env():
+    env = dict(os.environ)
+    try:
+        os.makedirs(VT_HOME, exist_ok=True)
+    except Exception:
+        pass
+    env["VIBE_TRADING_HOME"] = VT_HOME
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["VIBE_TRADING_ENABLE_SCHEDULER"] = "0"
+    env["VIBE_TRADING_ENABLE_SHELL_TOOLS"] = "0"
+    env["VIBE_TRADING_DISABLE_HTTP_PROXY"] = env.get("VIBE_TRADING_DISABLE_HTTP_PROXY", "0")
+    return env
+
+
+def _vt_cli_info():
+    custom = os.environ.get("VIBE_TRADING_CMD", "").strip()
+    cmd = []
+    path = ""
+    if custom:
+        cmd = _shlex.split(custom, posix=False)
+        path = cmd[0] if cmd else ""
+    else:
+        candidates = []
+        if os.name == "nt":
+            candidates += [
+                os.path.join(VT_VENV_DIR, "Scripts", "vibe-trading.exe"),
+                os.path.join(VT_VENV_DIR, "Scripts", "vibe-trading.cmd"),
+            ]
+        else:
+            candidates.append(os.path.join(VT_VENV_DIR, "bin", "vibe-trading"))
+        which = _shutil.which("vibe-trading")
+        if which:
+            candidates.append(which)
+        for cand in candidates:
+            if cand and os.path.isfile(cand):
+                cmd = [cand]
+                path = cand
+                break
+    available = bool(cmd) and (bool(custom) or os.path.isfile(cmd[0]) or bool(_shutil.which(cmd[0])))
+    version = ""
+    if available:
+        if _VT_CLI_INFO["version"] is not None:
+            version = _VT_CLI_INFO["version"]
+        else:
+            try:
+                flags = getattr(_subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+                cwd = VT_HOME if os.path.isdir(VT_HOME) else BASE_DIR
+                r = _subprocess.run(list(cmd) + ["--version"], cwd=cwd, env=_vt_base_env(), capture_output=True,
+                                    text=True, encoding="utf-8", errors="replace", timeout=30, creationflags=flags)
+                raw = (r.stdout or r.stderr or "").strip()
+                first = raw.splitlines()[0].strip() if raw else ""
+                version = first.replace("vibe-trading", "").strip() or "0.1.21"
+                _VT_CLI_INFO["version"] = version
+            except Exception:
+                version = ""
+                available = False
+    return {"available": available, "version": version, "path": path, "dir": VT_VENV_DIR, "cmd": cmd}
+
+
+def _vt_build_env(cfg):
+    env = _vt_base_env()
+    entry = VT_PROVIDER_MAP.get(cfg.get("provider") or "") or {}
+    runtime_provider = str(entry.get("runtime_provider") or cfg.get("provider") or "").strip().lower()
+    if runtime_provider:
+        env["LANGCHAIN_PROVIDER"] = runtime_provider
+    key_env = entry.get("api_key_env")
+    key = cfg.get("key") or ""
+    if key_env:
+        if key:
+            env[key_env] = key
+        elif runtime_provider == "openai":
+            env[key_env] = "not-needed"
+        else:
+            env.pop(key_env, None)
+    base_env = entry.get("base_url_env")
+    base_url = cfg.get("base_url") or entry.get("default_base_url") or ""
+    if base_env and base_url:
+        env[base_env] = base_url
+    if cfg.get("model"):
+        env["LANGCHAIN_MODEL_NAME"] = cfg["model"]
+    if cfg.get("reasoning"):
+        env["LANGCHAIN_REASONING_EFFORT"] = cfg["reasoning"]
+    else:
+        env.pop("LANGCHAIN_REASONING_EFFORT", None)
+    env.setdefault("LANGCHAIN_TEMPERATURE", "0.0")
+    env.setdefault("TIMEOUT_SECONDS", "120")
+    env.setdefault("MAX_RETRIES", "2")
+    return env
+
+
+def _vt_save_config(body):
+    provider = str(body.get("provider") or "").strip().lower()
+    entry = VT_PROVIDER_MAP.get(provider)
+    if not entry:
+        return None, "Please choose a valid AI provider"
+    old = _vt_config()
+    key = str(body.get("api_key") or "").strip()
+    if not key and old.get("provider") == provider and old.get("key"):
+        key = old["key"]
+    model = str(body.get("model") or "").strip()
+    if not model:
+        model = str(entry.get("default_model") or "").strip()
+    base_url = str(body.get("base_url") or "").strip().rstrip("/")
+    if not base_url and old.get("provider") == provider:
+        base_url = old.get("base_url") or ""
+    if not base_url:
+        base_url = str(entry.get("default_base_url") or "").strip().rstrip("/")
+    label = entry.get("label") or provider
+    if provider == "custom":
+        if not base_url:
+            return None, "Base URL is required for a custom OpenAI-compatible endpoint (e.g. http://localhost:11434/v1)"
+        if not model:
+            return None, "Model name is required for a custom OpenAI-compatible endpoint"
+    else:
+        if not model:
+            return None, "Model name is required for " + label
+        if entry.get("api_key_required") and not key:
+            return None, "API key is required for " + label
+    reasoning = str(body.get("reasoning") or "").strip().lower()
+    if reasoning not in VT_REASONING_CHOICES:
+        reasoning = ""
+    try:
+        timeout = int(float(body.get("timeout") or old.get("timeout") or 300))
+    except Exception:
+        timeout = 300
+    timeout = max(30, min(3600, timeout))
+    try:
+        max_iter = int(float(body.get("max_iter") or old.get("max_iter") or 25))
+    except Exception:
+        max_iter = 25
+    max_iter = max(1, min(100, max_iter))
+    data = {"VT_PROVIDER": provider, "VT_MODEL": model, "VT_API_KEY": key, "VT_BASE_URL": base_url,
+            "VT_REASONING": reasoning, "VT_TIMEOUT": str(timeout), "VT_MAX_ITER": str(max_iter)}
+    _vt_write_env(data)
+    return _vt_config(), None
+
+
+def _vt_extract_text(value):
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        parts = []
+        for item in value:
+            if isinstance(item, dict):
+                parts.append(str(item.get("text") or item.get("content") or ""))
+            else:
+                parts.append(str(item or ""))
+        return "".join(parts)
+    return ""
+
+
+def _vt_extract_turn(sessions_dir, prompt, started_wall):
+    """Find the session thread written by this run and project its answer + tool trail."""
+    best = None
+    target_prompt = (prompt or "").strip()
+    try:
+        names = os.listdir(sessions_dir)
+    except Exception:
+        return None
+    for name in names:
+        path = os.path.join(sessions_dir, name, "thread.jsonl")
+        if not os.path.isfile(path):
+            continue
+        try:
+            if os.path.getmtime(path) < started_wall - 5:
+                continue
+        except Exception:
+            continue
+        records = []
+        try:
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        rec = json.loads(line)
+                    except Exception:
+                        continue
+                    if isinstance(rec, dict):
+                        records.append(rec)
+        except Exception:
+            continue
+        start = None
+        for rec in records:
+            if rec.get("type") == "turn_start":
+                rp = rec.get("prompt")
+                if isinstance(rp, list):
+                    rp = _vt_extract_text(rp)
+                if str(rp or "").strip() == target_prompt:
+                    start = rec
+        if not start:
+            continue
+        try:
+            ts = float(start.get("ts") or 0)
+        except Exception:
+            ts = 0.0
+        if best is not None and ts <= best["ts"]:
+            continue
+        turn_id = start.get("turn_id")
+        turn_items = [r for r in records if r.get("turn_id") == turn_id]
+        final_content = None
+        fallback_content = None
+        turn_end = {}
+        tools = []
+        for item in turn_items:
+            it = item.get("type")
+            if it == "assistant":
+                content = _vt_extract_text(item.get("content"))
+                calls = item.get("tool_calls") or []
+                if item.get("phase") == "final" and content:
+                    final_content = content
+                elif not calls and content.strip():
+                    fallback_content = content
+                for call in calls:
+                    fn = call.get("function") if isinstance(call, dict) else None
+                    fn = fn if isinstance(fn, dict) else {}
+                    tools.append({"tool": str(fn.get("name") or ""), "status": "running",
+                                  "arguments": str(fn.get("arguments") or "")[:300], "call_id": call.get("id") if isinstance(call, dict) else None})
+            elif it == "tool_result":
+                call_id = item.get("tool_call_id")
+                tool_name = str(item.get("name") or "")
+                match = next((t for t in reversed(tools) if t.get("call_id") == call_id and t.get("status") == "running"), None)
+                if match is None:
+                    match = next((t for t in reversed(tools) if t.get("tool") == tool_name and t.get("status") == "running"), None)
+                if match is None:
+                    match = {"tool": tool_name, "arguments": "", "call_id": call_id}
+                    tools.append(match)
+                match["status"] = "ok" if item.get("status") == "ok" else "error"
+                match["preview"] = str(item.get("content") or "")[:400]
+                try:
+                    match["elapsed_ms"] = int(float(item.get("elapsed_ms") or 0))
+                except Exception:
+                    pass
+            elif it == "turn_end":
+                turn_end = item
+                if isinstance(item.get("summary"), str) and item.get("summary"):
+                    final_content = item.get("summary")
+        answer = final_content if final_content is not None else fallback_content
+        best = {"ts": ts, "session_id": name, "turn_id": turn_id, "answer": answer or "",
+                "tools": tools[-40:], "turn_end": turn_end}
+    return best
+
+
+def _vt_run_job(job_id, prompt, cfg, max_iter, timeout_s):
+    started_mono = _time.monotonic()
+    started_wall = _time.time()
+    status = "FAILED"
+    answer = ""
+    tools = []
+    usage = {}
+    error = ""
+    run_id = ""
+    run_dir = ""
+    session_id = ""
+    exit_code = None
+    try:
+        info = _vt_cli_info()
+        if not info.get("available"):
+            raise RuntimeError("Vibe-Trading CLI is not installed on this server")
+        cmd = list(info.get("cmd") or []) + ["run", "-p", prompt, "--json", "--max-iter", str(max_iter)]
+        env = _vt_build_env(cfg)
+        flags = getattr(_subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+        os.makedirs(VT_HOME, exist_ok=True)
+        with _VT_RUN_LOCK:
+            started_wall = _time.time()
+            started_mono = _time.monotonic()
+            proc = _subprocess.run(cmd, cwd=VT_HOME, env=env, capture_output=True, text=True, encoding="utf-8",
+                                   errors="replace", timeout=timeout_s, creationflags=flags)
+        exit_code = proc.returncode
+        stdout = proc.stdout or ""
+        stderr = proc.stderr or ""
+        result = {}
+        for line in reversed(stdout.splitlines()):
+            line = line.strip()
+            if line.startswith("{") and line.endswith("}"):
+                try:
+                    parsed = json.loads(line)
+                    if isinstance(parsed, dict):
+                        result = parsed
+                        break
+                except Exception:
+                    pass
+        result_status = str(result.get("status") or "").lower()
+        run_id = str(result.get("run_id") or "")
+        run_dir = str(result.get("run_dir") or "")
+        extracted = _vt_extract_turn(os.path.join(VT_HOME, "sessions"), prompt, started_wall)
+        if extracted:
+            session_id = str(extracted.get("session_id") or "")
+            answer = str(extracted.get("answer") or "")
+            tools = extracted.get("tools") or []
+            te = extracted.get("turn_end") or {}
+            usage = te.get("usage") if isinstance(te.get("usage"), dict) else {}
+        if result_status in ("success", "waiting_user"):
+            status = "COMPLETED" if result_status == "success" else "WAITING"
+            if not answer and result.get("content"):
+                answer = str(result.get("content"))
+            if not answer and extracted and (extracted.get("turn_end") or {}).get("error"):
+                answer = str((extracted.get("turn_end") or {}).get("error"))
+        elif result_status == "cancelled":
+            status = "CANCELLED"
+            error = str(result.get("reason") or "Run cancelled")
+        else:
+            status = "FAILED"
+            error = str(result.get("reason") or "")
+            if not error and extracted:
+                te = extracted.get("turn_end") or {}
+                error = str(te.get("error") or "")
+                summ = str(te.get("summary") or "")
+                if not error and summ.startswith("Execution failed:"):
+                    error = summ[len("Execution failed:"):].strip()
+            if not error:
+                lines = [ln.strip() for ln in stderr.splitlines() if ln.strip()]
+                error = " ".join(lines[-3:])[:1800] or ("Vibe-Trading exited with code %s" % exit_code)
+            if answer.startswith("Execution failed:"):
+                answer = ""
+        if status in ("FAILED", "CANCELLED") and answer.startswith("Execution failed:"):
+            answer = ""
+    except _subprocess.TimeoutExpired:
+        exit_code = -1
+        status = "FAILED"
+        error = "Vibe-Trading run timed out after %ss" % timeout_s
+    except Exception as e:
+        exit_code = -1
+        status = "FAILED"
+        error = "%s: %s" % (type(e).__name__, e)
+    duration_ms = int((_time.monotonic() - started_mono) * 1000)
+    try:
+        in_tok = int(usage.get("input_tokens") or usage.get("prompt_tokens") or 0)
+        out_tok = int(usage.get("output_tokens") or usage.get("completion_tokens") or 0)
+    except Exception:
+        in_tok = out_tok = 0
+    try:
+        conn = db()
+        conn.execute(
+            "UPDATE vibe_trading_jobs SET status=?, answer=?, tools=?, usage=?, error=?, run_id=?, session_id=?, "
+            "run_dir=?, exit_code=?, duration_ms=?, input_tokens=?, output_tokens=?, completed_at=? WHERE id=?",
+            (status, answer, json.dumps(tools[-40:]), json.dumps(usage), error[:2000], run_id[:200], session_id[:120],
+             run_dir[:500], exit_code, duration_ms, in_tok, out_tok, _now(0), job_id))
         conn.commit()
         conn.close()
     except Exception:
@@ -6776,6 +7326,13 @@ class Handler(BaseHTTPRequestHandler):
         if key == ("GET", "/ai-research/jobs"): return self.api_ai_jobs(user)
         if key == ("POST", "/ai-research/to-signal"): return self.api_ai_to_signal(body, user)
 
+        # admin: Vibe Trading (HKUDS/Vibe-Trading Git repo)
+        if key == ("GET", "/vibe-trading/status"): return self.api_vt_status(user)
+        if key == ("PUT", "/vibe-trading/config"): return self.api_vt_config(body, user)
+        if key == ("POST", "/vibe-trading/test"): return self.api_vt_test(body, user)
+        if key == ("POST", "/vibe-trading/run"): return self.api_vt_run(body, user)
+        if key == ("GET", "/vibe-trading/jobs"): return self.api_vt_jobs(user)
+
         # admin: coupons
         if key == ("GET", "/coupons"): return self.api_coupons(query, user)
         if key == ("POST", "/coupons"): return self.api_coupon_create(body, user)
@@ -6809,6 +7366,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.api_sa_api_key_revoke(p.rsplit("/", 1)[-1], user)
         if method == "GET" and p.startswith("/ai-research/results/"):
             return self.api_ai_result(p.rsplit("/", 1)[-1], user)
+        if method == "GET" and p.startswith("/vibe-trading/results/"):
+            return self.api_vt_result(p.rsplit("/", 1)[-1], user)
         if method == "GET" and p.startswith("/admin-trades/"):
             return self.api_admin_trade_detail(urllib.parse.unquote(p.rsplit("/", 1)[-1]), user)
         if method == "GET" and p.startswith("/ChartingPlatformData/"):
@@ -6831,6 +7390,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.api_broker_redirect_url(urllib.parse.unquote(p[len("/broker/redirect-url/"):].strip("/")), user)
         if method == "DELETE" and p.startswith("/ai-research/jobs/"):
             return self.api_ai_delete(p.rsplit("/", 1)[-1], user)
+        if method == "DELETE" and p.startswith("/vibe-trading/jobs/"):
+            return self.api_vt_delete(p.rsplit("/", 1)[-1], user)
         # client IP page helper
         if key == ("GET", "/clientip"): return self.api_client_ip(user)
         if key == ("GET", "/user/tags"): return self.api_user_tags(user)
@@ -10796,7 +11357,7 @@ class Handler(BaseHTTPRequestHandler):
             ("panels", ("/panels", "/PanelTrackAll", "/panels/update", "/panels/create", "/panels/delete", "/panels/data-feed")),
             ("plans", ("/addnewplan", "/plan-requests", "/plan-request", "/payments", "/payment/config", "/payment/order", "/payment/verify", "/subscribe/free")),
             ("coupons", ("/coupons",)),
-            ("ai", ("/ai-research",)),
+            ("ai", ("/ai-research", "/vibe-trading")),
             ("broker", ("/AdminBroker", "/AdminBrokerAPIInfo", "/Brokernamelist", "/BrokerList", "/broker/redirect-url", "/Broker", "/ConnectBroker", "/TradingStatus")),
             ("reports", ("/analytics", "/reports", "/export")),
             ("system", ("/settings", "/system", "/branding", "/theme")),
@@ -12980,10 +13541,21 @@ class Handler(BaseHTTPRequestHandler):
     def _ai_status_payload(self):
         cfg = _ai_config()
         cli = _ai_cli_info()
+        envf = _read_env_file()
         key = cfg.get("key") or ""
         masked = ""
         if key:
             masked = (key[:4] + "…" + key[-4:]) if len(key) > 10 else "••••••"
+        providers = []
+        for k, v in AI_PROVIDER_KEYS.items():
+            saved_key = _ai_key_for_provider(k, envf)
+            providers.append({
+                "key": k, "label": v[1], "key_env": v[0],
+                "suggestions": AI_MODEL_SUGGESTIONS.get(k, []),
+                "default_model": (AI_MODEL_SUGGESTIONS.get(k) or [""])[0],
+                "key_saved": bool(saved_key),
+                "key_hint": ((saved_key[:4] + "…" + saved_key[-4:]) if len(saved_key) > 10 else ("••••••" if saved_key else "")),
+            })
         return {
             "Status": True, "cli": cli, "configured": bool(cli.get("available") and cfg.get("configured")),
             "provider": cfg.get("provider") or "",
@@ -12992,8 +13564,8 @@ class Handler(BaseHTTPRequestHandler):
             "model": cfg.get("model") or "", "base_url": cfg.get("base_url") or "",
             "reasoning": cfg.get("reasoning") or "", "time_limit": cfg.get("time_limit") or "5m",
             "env_file": AI_ENV_PATH,
-            "providers": [{"key": k, "label": v[1], "key_env": v[0], "suggestions": AI_MODEL_SUGGESTIONS.get(k, [])}
-                          for k, v in AI_PROVIDER_KEYS.items()],
+            "repo_url": "https://github.com/tauricresearch/tradingagents",
+            "providers": providers,
             "skills": [{"key": k, "label": v[0], "hint": v[1].replace("{symbol}", "<symbol>")}
                        for k, v in AI_SKILLS.items()],
         }
@@ -13018,8 +13590,9 @@ class Handler(BaseHTTPRequestHandler):
         if reasoning not in ("", "none", "minimal", "low", "medium", "high", "xhigh", "max"):
             reasoning = ""
         key_var = AI_PROVIDER_KEYS[provider][0]
-        if not key and old.get("provider") == provider and old.get("key"):
-            key = old["key"]
+        envf = _read_env_file()
+        if not key:
+            key = _ai_key_for_provider(provider, envf)
         if provider == "openai-compatible":
             if not base_url:
                 return self._send(200, {"Status": False, "message": "Base URL is required for an OpenAI-compatible server (e.g. http://localhost:11434/v1)"})
@@ -13030,18 +13603,17 @@ class Handler(BaseHTTPRequestHandler):
         else:
             if not key:
                 return self._send(200, {"Status": False, "message": "API key is required for " + AI_PROVIDER_KEYS[provider][1]})
-        envf = _read_env_file()
-        for var, _lab in AI_PROVIDER_KEYS.values():
-            envf.pop(var, None)
-        envf.pop("TRADINGAGENTS_MODEL", None)
-        envf.pop("TRADINGAGENTS_BASE_URL", None)
         envf["AI_PROVIDER"] = provider
         if key:
             envf[key_var] = key
         if model:
             envf["TRADINGAGENTS_MODEL"] = model
+        else:
+            envf.pop("TRADINGAGENTS_MODEL", None)
         if provider == "openai-compatible":
             envf["TRADINGAGENTS_BASE_URL"] = base_url
+        else:
+            envf.pop("TRADINGAGENTS_BASE_URL", None)
         if reasoning:
             envf["AI_REASONING"] = reasoning
         else:
@@ -13058,9 +13630,9 @@ class Handler(BaseHTTPRequestHandler):
         cli = _ai_cli_info()
         if not cli.get("available"):
             return self._send(200, {"Status": False, "message": "TradingAgents CLI is not available on the server"})
-        cfg = _ai_config()
-        if not cfg.get("configured"):
-            return self._send(200, {"Status": False, "message": "AI provider is not configured — open Settings and add your provider, model and API key."})
+        cfg, cfg_err = _ai_run_config(body)
+        if cfg_err:
+            return self._send(200, {"Status": False, "message": cfg_err})
         symbol = str(body.get("symbol") or "").strip()
         skill = str(body.get("skill") or "full-analysis").strip()
         if skill not in AI_SKILLS:
@@ -13076,7 +13648,7 @@ class Handler(BaseHTTPRequestHandler):
         limit = str(body.get("time_limit") or cfg.get("time_limit") or "5m").strip()
         conn = db()
         cur = conn.execute("INSERT INTO ai_research (username, symbol, skill, question, status, model, provider, created_at) VALUES (?,?,?,?,?,?,?,?)",
-                           (user["username"], symbol or "-", skill, prompt, "RUNNING", cfg.get("model") or "provider default", cfg.get("provider") or "", _now(0)))
+                           (user["username"], symbol or "-", skill, prompt, "RUNNING", cfg.get("model_display") or cfg.get("model") or "provider default", cfg.get("provider") or "", _now(0)))
         jid = cur.lastrowid
         conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
                      (user["name"] or user["username"], user["role"].capitalize(), ("Started TradingAgents research #%s (%s %s)" % (jid, skill, symbol)).strip(), _now(0)))
@@ -13179,6 +13751,212 @@ class Handler(BaseHTTPRequestHandler):
         conn.commit()
         conn.close()
         return self._send(200, {"Status": True, "message": "Signal added for " + tsymbol + " (" + ttype + ")"})
+
+    # ========================================================================
+    # Admin: Vibe Trading (HKUDS/Vibe-Trading GitHub repo integration)
+    # ========================================================================
+    def _vt_status_payload(self):
+        cfg = _vt_config()
+        cli = _vt_cli_info()
+        key = cfg.get("key") or ""
+        masked = ((key[:4] + "…" + key[-4:]) if len(key) > 10 else ("••••••" if key else ""))
+        providers = []
+        for p in VT_PROVIDERS:
+            providers.append({
+                "name": p.get("name"), "key": p.get("name"), "label": p.get("label") or p.get("name"),
+                "api_key_env": p.get("api_key_env") or "", "base_url_env": p.get("base_url_env") or "",
+                "default_model": p.get("default_model") or "", "default_base_url": p.get("default_base_url") or "",
+                "api_key_required": bool(p.get("api_key_required", True)),
+                "auth_type": p.get("auth_type") or "", "login_command": p.get("login_command") or "",
+                "suggestions": p.get("model_options") or ([p.get("default_model")] if p.get("default_model") else []),
+            })
+        return {
+            "Status": True,
+            "cli": {"available": bool(cli.get("available")), "version": cli.get("version") or "",
+                    "path": cli.get("path") or "", "dir": cli.get("dir") or ""},
+            "configured": bool(cli.get("available") and cfg.get("configured")),
+            "provider": cfg.get("provider") or "", "provider_label": cfg.get("provider_label") or "",
+            "model": cfg.get("model") or "", "base_url": cfg.get("base_url") or "",
+            "reasoning": cfg.get("reasoning") or "", "timeout": cfg.get("timeout") or 300,
+            "max_iter": cfg.get("max_iter") or 25, "key_set": bool(key), "key_masked": masked,
+            "env_file": VT_ENV_PATH, "home": VT_HOME, "repo_url": VT_REPO_URL,
+            "providers": providers, "sample_prompts": VT_SAMPLE_PROMPTS,
+            "reasoning_choices": list(VT_REASONING_CHOICES),
+        }
+
+    def api_vt_status(self, user):
+        if user["role"] not in ("admin", "superadmin"):
+            return self._send(403, {"Status": False, "message": "Admin privileges required"})
+        return self._send(200, self._vt_status_payload())
+
+    def api_vt_config(self, body, user):
+        if user["role"] not in ("admin", "superadmin"):
+            return self._send(403, {"Status": False, "message": "Admin privileges required"})
+        cfg, err = _vt_save_config(body)
+        if err:
+            return self._send(200, {"Status": False, "message": err})
+        payload = self._vt_status_payload()
+        payload["message"] = "Vibe Trading AI settings saved — %s · %s" % (cfg.get("provider_label") or cfg.get("provider"), cfg.get("model"))
+        return self._send(200, payload)
+
+    def api_vt_test(self, body, user):
+        if user["role"] not in ("admin", "superadmin"):
+            return self._send(403, {"Status": False, "message": "Admin privileges required"})
+        if body.get("provider"):
+            cfg, err = _vt_save_config(body)
+            if err:
+                return self._send(200, {"Status": False, "message": err})
+            payload = self._vt_status_payload()
+        else:
+            cfg = _vt_config()
+            payload = {}
+        cli = _vt_cli_info()
+        if not cli.get("available"):
+            return self._send(200, {"Status": False, "message": "Vibe-Trading CLI is not installed on this server"})
+        if not cfg.get("configured"):
+            return self._send(200, {"Status": False, "message": "AI provider is not configured — choose a provider, model and API key first."})
+        prompt = "Reply with exactly: VIBE_TRADING_OK. Do not call any tools."
+        cmd = list(cli.get("cmd") or []) + ["run", "-p", prompt, "--json", "--max-iter", "2"]
+        started_wall = _time.time()
+        started = _time.monotonic()
+        try:
+            flags = getattr(_subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+            with _VT_RUN_LOCK:
+                proc = _subprocess.run(cmd, cwd=VT_HOME, env=_vt_build_env(cfg), capture_output=True, text=True,
+                                       encoding="utf-8", errors="replace", timeout=90, creationflags=flags)
+            out = (proc.stdout or "").strip()
+            result = {}
+            for line in reversed(out.splitlines()):
+                line = line.strip()
+                if line.startswith("{") and line.endswith("}"):
+                    try:
+                        result = json.loads(line)
+                        break
+                    except Exception:
+                        pass
+            extracted = _vt_extract_turn(os.path.join(VT_HOME, "sessions"), prompt, started_wall)
+            answer = str((extracted or {}).get("answer") or "").strip()
+            status = str(result.get("status") or "").lower()
+            ok = status in ("success", "waiting_user")
+            err = ""
+            if not ok:
+                err = str(result.get("reason") or "")
+                if not err:
+                    te = (extracted or {}).get("turn_end") or {}
+                    err = str(te.get("error") or te.get("summary") or "")
+                if not err:
+                    lines = [ln.strip() for ln in (proc.stderr or "").splitlines() if ln.strip()]
+                    err = " ".join(lines[-3:]) or ("exited with code %s" % proc.returncode)
+            res = dict(payload or self._vt_status_payload())
+            res["Status"] = bool(ok)
+            res["ok"] = bool(ok)
+            res["answer"] = answer[:500]
+            res["duration_ms"] = int((_time.monotonic() - started) * 1000)
+            res["message"] = (("AI connection works — model replied: " + (answer[:200] or "OK")) if ok else ("AI test failed — " + err[:300]))
+            return self._send(200, res)
+        except _subprocess.TimeoutExpired:
+            return self._send(200, {"Status": False, "message": "AI test timed out after 90s — check provider, base URL, API key and model"})
+        except Exception as e:
+            return self._send(200, {"Status": False, "message": "%s: %s" % (type(e).__name__, e)})
+
+    def api_vt_run(self, body, user):
+        if user["role"] not in ("admin", "superadmin"):
+            return self._send(403, {"Status": False, "message": "Admin privileges required"})
+        cli = _vt_cli_info()
+        if not cli.get("available"):
+            return self._send(200, {"Status": False, "message": "Vibe-Trading CLI is not installed on this server"})
+        if body.get("provider"):
+            cfg, err = _vt_save_config(body)
+            if err:
+                return self._send(200, {"Status": False, "message": err})
+        else:
+            cfg = _vt_config()
+        if not cfg.get("configured"):
+            return self._send(200, {"Status": False, "message": "AI provider is not configured — select a provider, model and API key above first."})
+        prompt = str(body.get("prompt") or "").strip()
+        if not prompt:
+            return self._send(200, {"Status": False, "message": "Please type a prompt for Vibe-Trading"})
+        if len(prompt) > 8000:
+            return self._send(200, {"Status": False, "message": "Prompt is too long (max 8000 characters)"})
+        max_iter = int(body.get("max_iter") or cfg.get("max_iter") or 25)
+        max_iter = max(1, min(100, max_iter))
+        timeout_s = int(body.get("timeout") or cfg.get("timeout") or 300)
+        timeout_s = max(30, min(3600, timeout_s))
+        conn = db()
+        cur = conn.execute(
+            "INSERT INTO vibe_trading_jobs (username, prompt, status, provider, model, created_at) VALUES (?,?,?,?,?,?)",
+            (user["username"], prompt, "RUNNING", cfg.get("provider") or "", cfg.get("model") or "", _now(0)))
+        jid = cur.lastrowid
+        conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
+                     (user["name"] or user["username"], user["role"].capitalize(),
+                      "Started Vibe Trading run #%s (%s / %s)" % (jid, cfg.get("provider"), cfg.get("model")), _now(0)))
+        conn.commit()
+        conn.close()
+        _threading.Thread(target=_vt_run_job, args=(jid, prompt, cfg, max_iter, timeout_s), daemon=True).start()
+        return self._send(200, {"Status": True, "message": "Vibe Trading started — it will appear in the Jobs list", "id": jid})
+
+    def _vt_job_public(self, r, full=False):
+        d = {"id": r["id"], "username": r["username"], "prompt": r["prompt"] or "", "status": r["status"],
+             "provider": r["provider"] or "", "model": r["model"] or "", "error": r["error"] or "",
+             "run_id": r["run_id"] or "", "session_id": r["session_id"] or "", "run_dir": r["run_dir"] or "",
+             "exit_code": r["exit_code"], "duration_ms": r["duration_ms"],
+             "input_tokens": r["input_tokens"], "output_tokens": r["output_tokens"],
+             "created_at": r["created_at"], "completed_at": r["completed_at"]}
+        try:
+            tools = json.loads(r["tools"] or "[]")
+        except Exception:
+            tools = []
+        d["tools_count"] = len(tools) if isinstance(tools, list) else 0
+        if full:
+            d["answer"] = r["answer"] or ""
+            d["tools"] = tools if isinstance(tools, list) else []
+            try:
+                d["usage"] = json.loads(r["usage"] or "{}")
+            except Exception:
+                d["usage"] = {}
+        return d
+
+    def api_vt_jobs(self, user):
+        if user["role"] not in ("admin", "superadmin"):
+            return self._send(403, {"Status": False, "message": "Admin privileges required"})
+        conn = db()
+        rows = conn.execute("SELECT * FROM vibe_trading_jobs ORDER BY id DESC LIMIT 80").fetchall()
+        conn.close()
+        return self._send(200, {"Status": True, "Data": [self._vt_job_public(r) for r in rows]})
+
+    def api_vt_result(self, jid, user):
+        if user["role"] not in ("admin", "superadmin"):
+            return self._send(403, {"Status": False, "message": "Admin privileges required"})
+        try:
+            jid = int(jid)
+        except Exception:
+            return self._send(404, {"Status": False, "message": "Job not found"})
+        conn = db()
+        row = conn.execute("SELECT * FROM vibe_trading_jobs WHERE id=?", (jid,)).fetchone()
+        conn.close()
+        if not row:
+            return self._send(404, {"Status": False, "message": "Job not found"})
+        return self._send(200, {"Status": True, "job": self._vt_job_public(row, full=True)})
+
+    def api_vt_delete(self, jid, user):
+        if user["role"] not in ("admin", "superadmin"):
+            return self._send(403, {"Status": False, "message": "Admin privileges required"})
+        try:
+            jid = int(jid)
+        except Exception:
+            return self._send(404, {"Status": False, "message": "Job not found"})
+        conn = db()
+        row = conn.execute("SELECT * FROM vibe_trading_jobs WHERE id=?", (jid,)).fetchone()
+        if not row:
+            conn.close()
+            return self._send(404, {"Status": False, "message": "Job not found"})
+        if row["status"] == "RUNNING":
+            conn.close()
+            return self._send(200, {"Status": False, "message": "Job is still running — wait for it to finish"})
+        conn.execute("DELETE FROM vibe_trading_jobs WHERE id=?", (jid,))
+        conn.commit()
+        conn.close()
+        return self._send(200, {"Status": True, "message": "Vibe Trading job deleted"})
 
     # ========================================================================
     # Admin: Coupons
