@@ -49,6 +49,8 @@ import { Route as AppAdminSystemRouteImport } from './routes/_app/admin/system'
 import { Route as AppAdminTicketsRouteImport } from './routes/_app/admin/tickets'
 import { Route as AppAdminTradeResponseRouteImport } from './routes/_app/admin/trade-response'
 import { Route as AppAdminTradehistoryRouteImport } from './routes/_app/admin/tradehistory'
+import { Route as AppAdminTradingAgentGitRepoRouteImport } from './routes/_app/admin/trading-agent-git-repo'
+import { Route as AppAdminVibeTradingRouteImport } from './routes/_app/admin/vibe-trading'
 import { Route as AppSubadminAllPlanRouteImport } from './routes/_app/subadmin/AllPlan'
 import { Route as AppSubadminAllclientRouteImport } from './routes/_app/subadmin/allclient'
 import { Route as AppSubadminClientipRouteImport } from './routes/_app/subadmin/clientip'
@@ -302,6 +304,17 @@ const AppAdminTradeResponseRoute = AppAdminTradeResponseRouteImport.update({
 const AppAdminTradehistoryRoute = AppAdminTradehistoryRouteImport.update({
   id: '/admin/tradehistory',
   path: '/admin/tradehistory',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminTradingAgentGitRepoRoute =
+  AppAdminTradingAgentGitRepoRouteImport.update({
+    id: '/admin/trading-agent-git-repo',
+    path: '/admin/trading-agent-git-repo',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppAdminVibeTradingRoute = AppAdminVibeTradingRouteImport.update({
+  id: '/admin/vibe-trading',
+  path: '/admin/vibe-trading',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSubadminAllPlanRoute = AppSubadminAllPlanRouteImport.update({
@@ -617,6 +630,8 @@ export interface FileRoutesByFullPath {
   '/admin/tickets': typeof AppAdminTicketsRoute
   '/admin/trade-response': typeof AppAdminTradeResponseRoute
   '/admin/tradehistory': typeof AppAdminTradehistoryRoute
+  '/admin/trading-agent-git-repo': typeof AppAdminTradingAgentGitRepoRoute
+  '/admin/vibe-trading': typeof AppAdminVibeTradingRoute
   '/subadmin/AllPlan': typeof AppSubadminAllPlanRoute
   '/subadmin/allclient': typeof AppSubadminAllclientRoute
   '/subadmin/clientip': typeof AppSubadminClientipRoute
@@ -711,6 +726,8 @@ export interface FileRoutesByTo {
   '/admin/tickets': typeof AppAdminTicketsRoute
   '/admin/trade-response': typeof AppAdminTradeResponseRoute
   '/admin/tradehistory': typeof AppAdminTradehistoryRoute
+  '/admin/trading-agent-git-repo': typeof AppAdminTradingAgentGitRepoRoute
+  '/admin/vibe-trading': typeof AppAdminVibeTradingRoute
   '/subadmin/AllPlan': typeof AppSubadminAllPlanRoute
   '/subadmin/allclient': typeof AppSubadminAllclientRoute
   '/subadmin/clientip': typeof AppSubadminClientipRoute
@@ -807,6 +824,8 @@ export interface FileRoutesById {
   '/_app/admin/tickets': typeof AppAdminTicketsRoute
   '/_app/admin/trade-response': typeof AppAdminTradeResponseRoute
   '/_app/admin/tradehistory': typeof AppAdminTradehistoryRoute
+  '/_app/admin/trading-agent-git-repo': typeof AppAdminTradingAgentGitRepoRoute
+  '/_app/admin/vibe-trading': typeof AppAdminVibeTradingRoute
   '/_app/subadmin/AllPlan': typeof AppSubadminAllPlanRoute
   '/_app/subadmin/allclient': typeof AppSubadminAllclientRoute
   '/_app/subadmin/clientip': typeof AppSubadminClientipRoute
@@ -903,6 +922,8 @@ export interface FileRouteTypes {
     | '/admin/tickets'
     | '/admin/trade-response'
     | '/admin/tradehistory'
+    | '/admin/trading-agent-git-repo'
+    | '/admin/vibe-trading'
     | '/subadmin/AllPlan'
     | '/subadmin/allclient'
     | '/subadmin/clientip'
@@ -997,6 +1018,8 @@ export interface FileRouteTypes {
     | '/admin/tickets'
     | '/admin/trade-response'
     | '/admin/tradehistory'
+    | '/admin/trading-agent-git-repo'
+    | '/admin/vibe-trading'
     | '/subadmin/AllPlan'
     | '/subadmin/allclient'
     | '/subadmin/clientip'
@@ -1092,6 +1115,8 @@ export interface FileRouteTypes {
     | '/_app/admin/tickets'
     | '/_app/admin/trade-response'
     | '/_app/admin/tradehistory'
+    | '/_app/admin/trading-agent-git-repo'
+    | '/_app/admin/vibe-trading'
     | '/_app/subadmin/AllPlan'
     | '/_app/subadmin/allclient'
     | '/_app/subadmin/clientip'
@@ -1435,6 +1460,20 @@ declare module '@tanstack/react-router' {
       path: '/admin/tradehistory'
       fullPath: '/admin/tradehistory'
       preLoaderRoute: typeof AppAdminTradehistoryRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/trading-agent-git-repo': {
+      id: '/_app/admin/trading-agent-git-repo'
+      path: '/admin/trading-agent-git-repo'
+      fullPath: '/admin/trading-agent-git-repo'
+      preLoaderRoute: typeof AppAdminTradingAgentGitRepoRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/vibe-trading': {
+      id: '/_app/admin/vibe-trading'
+      path: '/admin/vibe-trading'
+      fullPath: '/admin/vibe-trading'
+      preLoaderRoute: typeof AppAdminVibeTradingRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/subadmin/AllPlan': {
@@ -1847,6 +1886,8 @@ interface AppRouteChildren {
   AppAdminTicketsRoute: typeof AppAdminTicketsRoute
   AppAdminTradeResponseRoute: typeof AppAdminTradeResponseRoute
   AppAdminTradehistoryRoute: typeof AppAdminTradehistoryRoute
+  AppAdminTradingAgentGitRepoRoute: typeof AppAdminTradingAgentGitRepoRoute
+  AppAdminVibeTradingRoute: typeof AppAdminVibeTradingRoute
   AppSubadminAllPlanRoute: typeof AppSubadminAllPlanRoute
   AppSubadminAllclientRoute: typeof AppSubadminAllclientRoute
   AppSubadminClientipRoute: typeof AppSubadminClientipRoute
@@ -1938,6 +1979,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppAdminTicketsRoute: AppAdminTicketsRoute,
   AppAdminTradeResponseRoute: AppAdminTradeResponseRoute,
   AppAdminTradehistoryRoute: AppAdminTradehistoryRoute,
+  AppAdminTradingAgentGitRepoRoute: AppAdminTradingAgentGitRepoRoute,
+  AppAdminVibeTradingRoute: AppAdminVibeTradingRoute,
   AppSubadminAllPlanRoute: AppSubadminAllPlanRoute,
   AppSubadminAllclientRoute: AppSubadminAllclientRoute,
   AppSubadminClientipRoute: AppSubadminClientipRoute,

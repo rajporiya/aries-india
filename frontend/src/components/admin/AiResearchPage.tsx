@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   Eye,
+  ExternalLink,
   FileSpreadsheet,
   FileText,
   Image as ImageIcon,
@@ -40,6 +41,9 @@ interface AiProvider {
   label: string
   key_env?: string
   suggestions?: string[]
+  default_model?: string
+  key_saved?: boolean
+  key_hint?: string
 }
 
 interface AiSkill {
@@ -67,6 +71,7 @@ interface AiStatus {
   key_set?: boolean
   key_masked?: string
   env_file?: string
+  repo_url?: string
   providers?: AiProvider[]
   skills?: AiSkill[]
   message?: string
@@ -525,7 +530,21 @@ function Markdown({ text }: { text: string }) {
    Page
    ========================================================================== */
 
-export function AiResearchPage() {
+export interface AiResearchPageProps {
+  pageTitle?: string
+  pageCrumb?: string
+  pageSub?: string
+  repoLink?: boolean
+}
+
+const REPO_URL = 'https://github.com/tauricresearch/tradingagents'
+
+export function AiResearchPage({
+  pageTitle = 'AI Research',
+  pageCrumb = 'AI Research',
+  pageSub = 'TradingAgents multi-agent research — Equity, Macro, Quant & Risk agents with sourced answers',
+  repoLink = false,
+}: AiResearchPageProps = {}) {
   const [status, setStatus] = useState<AiStatus | null>(null)
   const [jobs, setJobs] = useState<AiJob[]>([])
   const [loading, setLoading] = useState(true)
@@ -536,6 +555,13 @@ export function AiResearchPage() {
   const [question, setQuestion] = useState('')
   const [timeLimit, setTimeLimit] = useState('')
   const [running, setRunning] = useState(false)
+
+  // Per-run AI selection: any provider / model / key / endpoint for each run.
+  const [runProvider, setRunProvider] = useState('')
+  const [runModel, setRunModel] = useState('')
+  const [runApiKey, setRunApiKey] = useState('')
+  const [runBaseUrl, setRunBaseUrl] = useState('')
+  const [runReasoning, setRunReasoning] = useState('')
 
   const [modalJobId, setModalJobId] = useState<number | null>(null)
   const [modalJob, setModalJob] = useState<AiJob | null>(null)
@@ -570,6 +596,7 @@ export function AiResearchPage() {
   const jobsRef = useRef<AiJob[]>([])
   const modalIdRef = useRef<number | null>(null)
   const pollBusyRef = useRef(false)
+  const runInitRef = useRef(false)
 
   const applyJobs = (list: AiJob[]) => {
     jobsRef.current = list
@@ -592,6 +619,16 @@ export function AiResearchPage() {
       setStatus(st)
       setTimeLimit((prev) => prev || st.time_limit || '5m')
       if (jb && jb.Status) applyJobs(Array.isArray(jb.Data) ? jb.Data : [])
+      if (!runInitRef.current) {
+        const provs = st.providers || []
+        const initProvider =
+          st.provider || (provs.some((p) => p.key === 'openai') ? 'openai' : provs[0]?.key || '')
+        setRunProvider(initProvider)
+        setRunModel(st.model || '')
+        setRunBaseUrl(st.base_url || '')
+        setRunReasoning(st.reasoning || '')
+        runInitRef.current = true
+      }
     }
     setLoading(false)
     setRefreshing(false)
@@ -690,6 +727,11 @@ export function AiResearchPage() {
       statusRef.current = d
       setStatus(d)
       setTimeLimit(d.time_limit || '5m')
+      setRunProvider(d.provider || cfg.provider)
+      setRunModel(d.model || '')
+      setRunBaseUrl(d.base_url || '')
+      setRunReasoning(d.reasoning || '')
+      setRunApiKey('')
     } else {
       toast((d && d.message) || 'Failed to save settings', 'error')
     }
@@ -785,9 +827,22 @@ export function AiResearchPage() {
       toast('TradingAgents CLI is not available on the server', 'error')
       return
     }
-    if (!st.configured) {
-      toast('Add your AI provider & API key in Settings first', 'warn')
-      openSettings()
+    const provider = runProvider || st.provider || 'openai'
+    const pInfo = (st.providers || []).find((p) => p.key === provider)
+    const model = runModel.trim()
+    const apiKey = runApiKey.trim()
+    const baseUrl = runBaseUrl.trim()
+    if (provider === 'openai-compatible') {
+      if (!baseUrl) {
+        toast('Enter the Base URL of your OpenAI-compatible server (e.g. http://localhost:11434/v1)', 'warn')
+        return
+      }
+      if (!model) {
+        toast('Enter the model name as your server reports it', 'warn')
+        return
+      }
+    } else if (!apiKey && !(pInfo?.key_saved || (st.provider === provider && st.key_set))) {
+      toast(`Enter an API key for ${pInfo?.label || provider} (or save it in Settings)`, 'warn')
       return
     }
     const sym = symbol.trim()
@@ -808,10 +863,16 @@ export function AiResearchPage() {
       skill: sk,
       question: q,
       time_limit: limit,
+      provider,
+      model,
+      api_key: apiKey,
+      base_url: provider === 'openai-compatible' ? baseUrl : '',
+      reasoning: runReasoning,
     })
     setRunning(false)
     if (d && d.Status) {
       toast(d.message || 'TradingAgents research started', 'success')
+      if (apiKey) setRunApiKey('')
       await load()
       if (d.id != null) void openResult(Number(d.id))
     } else {
@@ -861,11 +922,18 @@ export function AiResearchPage() {
 
   const header = (
     <PageHeader
-      title="AI Research"
-      crumb="AI Research"
-      sub="TradingAgents multi-agent research — Equity, Macro, Quant & Risk agents with sourced answers"
+      title={pageTitle}
+      crumb={pageCrumb}
+      sub={pageSub}
       actions={
         <>
+          {repoLink && (
+            <Button variant="outline" size="sm" asChild>
+              <a href={status?.repo_url || REPO_URL} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="size-3.5" /> GitHub Repo
+              </a>
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={openSettings}>
             <Settings className="size-3.5" /> Settings
           </Button>
@@ -926,17 +994,59 @@ export function AiResearchPage() {
     label: cfg.provider,
     suggestions: [] as string[],
     key_env: '',
+    key_saved: false,
+    key_hint: '',
   }
   const cfgIsCompat = cfg.provider === 'openai-compatible'
-  const cfgSavedForKey = st.provider === cfg.provider && !!st.key_set
+  const cfgSavedForKey = !!cfgProvider.key_saved || (st.provider === cfg.provider && !!st.key_set)
   const cfgKeyLabel = (
     <>
       API Key
       {cfgSavedForKey ? (
-        <span className="font-medium text-muted"> (saved: {st.key_masked} — leave blank to keep)</span>
+        <span className="font-medium text-muted">
+          {' '}
+          (saved: {cfgProvider.key_hint || st.key_masked} — leave blank to keep)
+        </span>
       ) : cfgIsCompat ? (
         <span className="font-medium text-muted"> (optional)</span>
       ) : null}
+    </>
+  )
+
+  // Per-run AI selection derived values
+  const runProviderKey = runProvider || st.provider || (providers.some((p) => p.key === 'openai') ? 'openai' : providers[0]?.key || '')
+  const runProviderInfo = providers.find((p) => p.key === runProviderKey) || {
+    key: runProviderKey,
+    label: runProviderKey || 'AI Provider',
+    suggestions: [] as string[],
+    default_model: '',
+    key_saved: false,
+    key_hint: '',
+    key_env: '',
+  }
+  const runIsCompat = runProviderKey === 'openai-compatible'
+  const runHasSavedKey = !!runProviderInfo.key_saved || (st.provider === runProviderKey && st.key_set)
+  const runModelOptions = runProviderInfo.suggestions || []
+  const changeRunProvider = (next: string) => {
+    setRunProvider(next)
+    setRunApiKey('')
+    const info = providers.find((p) => p.key === next)
+    setRunModel(info?.default_model || '')
+    if (next !== 'openai-compatible') setRunBaseUrl('')
+  }
+  const runKeyLabel = (
+    <>
+      API Key
+      {runHasSavedKey ? (
+        <span className="font-medium text-muted">
+          {' '}
+          (saved: {runProviderInfo.key_hint || st.key_masked} — leave blank to use saved)
+        </span>
+      ) : runIsCompat ? (
+        <span className="font-medium text-muted"> (optional)</span>
+      ) : (
+        <span className="font-medium text-muted"> (required for this run)</span>
+      )}
     </>
   )
   const cfgKeyHint = (
@@ -972,51 +1082,20 @@ export function AiResearchPage() {
     <div className={`${BANNER_BASE} ${BANNER_WARN}`}>
       <Settings className="size-4 shrink-0" />
       <span>
-        <b>TradingAgents CLI ready{cli.version ? ' v' + cli.version : ''}</b> — no AI provider configured yet. Add your
-        provider + API key in Settings to start running research.
+        <b>TradingAgents CLI ready{cli.version ? ' v' + cli.version : ''}</b> — no default AI provider saved yet. Pick
+        any provider, model &amp; API key right in the run form below (per run), or save defaults in Settings.
       </span>
       <Button variant="teal" size="sm" className="ml-1.5" onClick={openSettings}>
-        <Settings className="size-3.5" /> Configure AI Provider
+        <Settings className="size-3.5" /> Save Default Provider
       </Button>
     </div>
   ) : (
     <div className={`${BANNER_BASE} ${BANNER_OK}`}>
       <CheckCircle2 className="size-4 shrink-0" />
       <span>
-        <b>TradingAgents ready</b> · CLI v{cli.version || '1.0.3'} · Provider:{' '}
-        <b>{st.provider_label || st.provider}</b> · Model: <b>{st.model || 'provider default'}</b> — every run is saved
-        below with its sourced answer.
+        <b>TradingAgents ready</b> · CLI v{cli.version || '1.0.3'} · Default: <b>{st.provider_label || st.provider}</b>{' '}
+        · <b>{st.model || 'provider default'}</b> — you can override the provider, model &amp; key for every run below.
       </span>
-    </div>
-  )
-
-  const providerBox = (
-    <div className="flex min-h-[38px] flex-wrap items-center gap-2 rounded-[10px] border border-line2 bg-soft px-3 py-[9px] text-[12px]">
-      {!st.provider ? (
-        <>
-          <Badge variant="amber">Not configured</Badge>
-          <button
-            type="button"
-            onClick={openSettings}
-            className="cursor-pointer text-[11.8px] font-bold text-teal-d hover:underline"
-          >
-            Add provider &amp; key
-          </button>
-        </>
-      ) : (
-        <>
-          <Badge variant="green">{st.provider_label || st.provider}</Badge>
-          <span className="text-[11.5px] text-muted">{st.model || 'provider default'}</span>
-          {st.key_set ? <span className="text-[11.5px] text-muted">key {st.key_masked}</span> : null}
-          <button
-            type="button"
-            onClick={openSettings}
-            className="cursor-pointer text-[11.8px] font-bold text-teal-d hover:underline"
-          >
-            Change
-          </button>
-        </>
-      )}
     </div>
   )
 
@@ -1224,6 +1303,111 @@ export function AiResearchPage() {
         </div>
 
         <div className="grid grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-2">
+          <Field
+            label="AI Provider"
+            htmlFor="ai-run-provider"
+            hint="Choose any AI provider for this run — rows remember what each run used."
+          >
+            <NativeSelect
+              id="ai-run-provider"
+              value={runProviderKey}
+              onChange={(e) => changeRunProvider(e.target.value)}
+            >
+              {providers.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+
+          <Field
+            label="AI Model"
+            htmlFor="ai-run-model"
+            hint="Pick a suggested model or type any model id for the chosen provider; blank uses its default."
+          >
+            <Input
+              id="ai-run-model"
+              list="ai-run-model-list"
+              value={runModel}
+              onChange={(e) => setRunModel(e.target.value)}
+              placeholder={
+                runIsCompat
+                  ? 'Model name as your server reports it, e.g. llama3.1:8b'
+                  : `${runProviderInfo.default_model || 'Provider default'} (leave blank for default)`
+              }
+            />
+            <datalist id="ai-run-model-list">
+              {runModelOptions.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
+          </Field>
+
+          {runIsCompat && (
+            <Field
+              label="Base URL (OpenAI-compatible server)"
+              htmlFor="ai-run-base"
+              hint="Point this at Ollama, vLLM, LM Studio or any OpenAI-style server for this run."
+              className="md:col-span-2"
+            >
+              <Input
+                id="ai-run-base"
+                value={runBaseUrl}
+                onChange={(e) => setRunBaseUrl(e.target.value)}
+                placeholder="e.g. http://localhost:11434/v1 (Ollama) or https://your-vllm/v1"
+              />
+            </Field>
+          )}
+
+          <Field
+            label={runKeyLabel}
+            htmlFor="ai-run-key"
+            hint={
+              <>
+                Used for this run only unless saved in Settings. Keys are never sent back to the browser
+                {runProviderInfo.key_env ? (
+                  <>
+                    {' '}
+                    and reach the CLI as{' '}
+                    <code className={INLINE_CODE}>{runProviderInfo.key_env}</code>.
+                  </>
+                ) : (
+                  '.'
+                )}
+              </>
+            }
+          >
+            <Input
+              id="ai-run-key"
+              type="password"
+              autoComplete="off"
+              value={runApiKey}
+              onChange={(e) => setRunApiKey(e.target.value)}
+              placeholder={
+                runHasSavedKey
+                  ? `•••••••• (saved ${runProviderInfo.key_hint || st.key_masked} — leave blank to use saved)`
+                  : runIsCompat
+                    ? 'Optional key for your server'
+                    : 'Paste your provider API key'
+              }
+            />
+          </Field>
+
+          <Field label="Reasoning Effort" htmlFor="ai-run-reasoning" hint="How hard the chosen model should reason.">
+            <NativeSelect
+              id="ai-run-reasoning"
+              value={runReasoning}
+              onChange={(e) => setRunReasoning(e.target.value)}
+            >
+              {AI_REASONING.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+
           <Field label="Symbol" htmlFor="ai-symbol">
             <Input
               id="ai-symbol"
@@ -1272,8 +1456,6 @@ export function AiResearchPage() {
               ))}
             </NativeSelect>
           </Field>
-
-          <Field label="Provider / Model">{providerBox}</Field>
         </div>
 
         <Field label={questionLabel} htmlFor="ai-question" className="mt-3">
@@ -1314,7 +1496,7 @@ export function AiResearchPage() {
           <EmptyState
             icon={<Bot />}
             title="No AI research runs yet"
-            sub="Choose a symbol & skill above and click “Run TradingAgents Research”."
+            sub="Pick an AI provider & model, enter your requirement above and click “Run TradingAgents Research”."
             className="py-10"
           />
         ) : (
