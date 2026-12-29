@@ -68,7 +68,6 @@ interface ThCol {
 
 const TH_COLS: ThCol[] = [
   { key: 'symbol', label: 'Symbol' },
-  { key: 'user', label: 'User', roles: ['admin', 'superadmin', 'subadmin'] },
   { key: 'etime', label: 'Entry Time' },
   { key: 'xtime', label: 'Exit Time' },
   { key: 'tag', label: 'Strategy Tag' },
@@ -373,15 +372,12 @@ function modalIsOpen(): boolean {
 
 export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: boolean } = {}) {
   const role = ((useAuthStore((s) => s.user)?.role || 'user') as Role)
-  const canSeeUsers = role !== 'user'
-  const canFilterUsers = role === 'admin' || role === 'superadmin'
   const pageSegs = commodityOnly ? (['MCX_Option', 'MCX_Future'] as const) : TH_SEGS
   const pageTitle = commodityOnly ? 'Commodity Trade History' : 'Trade History'
   const pageSub = commodityOnly
     ? 'MCX India commodity trade book — real MCX futures / options, lots, live price, P&L overview and filters'
     : 'Advanced trade book — real option / future / cash contracts, lots, live price, P&L overview, sortable columns and filters'
 
-  const [users, setUsers] = useState<[string, string][]>([])
   const [raw, setRaw] = useState<any[]>([])
   const [facets, setFacets] = useState<ThFacets>(EMPTY_FACETS)
   const [loaded, setLoaded] = useState(false)
@@ -396,7 +392,6 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
   const today = useMemo(() => istTodayStr(), [])
   const [fromInput, setFromInput] = useState(DEFAULT_FROM)
   const [toInput, setToInput] = useState(today)
-  const [userDraft, setUserDraft] = useState('AllUser')
   const [applied, setApplied] = useState<AppliedParams>({ from: DEFAULT_FROM, to: today, user: 'AllUser' })
 
   const [sortKey, setSortKey] = useState<string | null>(null)
@@ -420,7 +415,7 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
       try {
         const d = await api<any>('/Tradehistory', 'POST', {
           MainStrategy: 'All',
-          Username: ['admin', 'superadmin'].includes(role) ? params.user || 'AllUser' : 'Admin',
+          Username: 'AllUser',
           From_date: String(params.from || '').replace(/-/g, '.'),
           To_date: String(params.to || '').replace(/-/g, '.'),
           CommodityOnly: commodityOnly ? 1 : 0,
@@ -447,19 +442,9 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
   const loadDataRef = useRef(loadData)
   loadDataRef.current = loadData
 
-  // Initial load: clients (for admin/superadmin user filter), trade data, and the 6s live refresh.
+  // Initial load: all trade data and the 6s live refresh.
   useEffect(() => {
-    let cancelled = false
     let timer: number | undefined
-
-    if (canFilterUsers) {
-      ;(async () => {
-        const c = await api<any>('/clients')
-        if (cancelled) return
-        const list = ((c && c.Data) || []).map((x: any) => [x.username, `${x.name} (@${x.username})`] as [string, string])
-        setUsers(list)
-      })()
-    }
 
     loadDataRef.current(appliedRef.current, { silent: false })
 
@@ -471,10 +456,9 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
     }, 6000)
 
     return () => {
-      cancelled = true
       if (timer !== undefined) window.clearInterval(timer)
     }
-  }, [canFilterUsers, commodityOnly])
+  }, [commodityOnly])
 
   // Facet defaults: clear a selection that no longer exists in the fresh facet list.
   useEffect(() => {
@@ -574,7 +558,7 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
     const next: AppliedParams = {
       from: fromInput || applied.from,
       to: toInput || applied.to,
-      user: canFilterUsers ? userDraft || 'AllUser' : 'AllUser',
+      user: 'AllUser',
     }
     setFromInput(next.from)
     setToInput(next.to)
@@ -595,7 +579,6 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
     setSource('All')
     setIndex('All')
     setMode('All')
-    setUserDraft('AllUser')
     setFromInput(DEFAULT_FROM)
     setToInput(today)
     setSortKey(null)
@@ -670,7 +653,6 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
     }
     if (commodityOnly) body.commodity_only = 1
     else body.exclude_commodity = 1
-    if (['admin', 'superadmin'].includes(role) && applied.user && applied.user !== 'AllUser') body.username = applied.user
     if (segment !== 'ALL') body.segment = segment
     if (tag !== 'All') body.strategy_tag = tag
     if (lot !== 'All') body.lot = lot
@@ -808,8 +790,6 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
     ['Live', 'Live'],
     ['Mock', 'Mock'],
   ]
-  const userOptions: [string, string][] = [['AllUser', 'All User'], ...users]
-
   const sortedCol = sortKey && sortDir ? TH_COLS.find((c) => c.key === sortKey) : null
   const pagerNums = pageWindow(safePage, totalPages)
   const cellOpts: TradeCellOpts = {
@@ -828,7 +808,7 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
       />
 
       <div className="mb-3 rounded-[14px] border border-line bg-card px-3.5 py-3 shadow-card">
-        <div className="grid grid-cols-2 items-end gap-2.5 md:grid-cols-4 xl:grid-cols-8">
+        <div className="grid grid-cols-2 items-end gap-2.5 md:grid-cols-4 xl:grid-cols-7">
           <Field label="Strategy Tag">
             <NativeSelect
               value={tag}
@@ -844,17 +824,6 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
               ))}
             </NativeSelect>
           </Field>
-          {canFilterUsers && (
-            <Field label="User">
-              <NativeSelect value={userDraft} onChange={(e) => setUserDraft(e.target.value)}>
-                {userOptions.map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Field>
-          )}
           <Field label="Lot">
             <NativeSelect
               value={lot}
@@ -1043,7 +1012,7 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
         </div>
 
         <TableWrap className="thin-scrollbar max-h-[720px] rounded-none border-0 shadow-none">
-          <Table className={cn('[&_td]:py-[11px] [&_th]:py-3', canSeeUsers ? 'min-w-[1820px]' : 'min-w-[1700px]')}>
+          <Table className={cn('[&_td]:py-[11px] [&_th]:py-3', visibleCols.some((c) => c.key === 'user') ? 'min-w-[1820px]' : 'min-w-[1700px]')}>
             <THead>
               <TR className="hover:bg-transparent">
                 <TH

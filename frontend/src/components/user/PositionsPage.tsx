@@ -238,11 +238,6 @@ export function PositionsPage() {
         <Panel
           title="Recently Closed"
           scrollClassName="max-h-[460px]"
-          right={
-            <Link to="/user/tradehistory" className="text-[11.5px] font-bold text-cyan hover:underline">
-              Trade History →
-            </Link>
-          }
         >
           {closed.length ? (
             <Table className="min-w-[900px]">

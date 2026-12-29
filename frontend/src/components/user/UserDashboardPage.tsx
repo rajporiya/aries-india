@@ -1191,9 +1191,6 @@ export function UserDashboardPage() {
         <Card className="px-[18px] py-4">
           <CardTitle className="justify-between">
             <span>Recent Trades</span>
-            <Link to="/user/tradehistory" className="text-[11.5px] font-bold text-cyan hover:underline">
-              Trade History →
-            </Link>
           </CardTitle>
           <div className="overflow-auto">
             <Table className="min-w-[420px]">

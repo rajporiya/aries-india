@@ -247,7 +247,6 @@ function QuoteCard({ d, tr, px }: { d: any; tr: TradeState; px: number }) {
 
 export function OptionChainPage() {
   const role = useAuthStore((s) => s.user?.role || 'user')
-  const historyPath = role === 'subadmin' ? '/subadmin/trade-history' : role === 'user' ? '/user/tradehistory' : '/admin/tradehistory'
 
   const [symbol, setSymbol] = useState('NIFTY')
   const [expiry, setExpiry] = useState('')
@@ -1061,9 +1060,11 @@ export function OptionChainPage() {
               title="Recently Closed"
               scrollClassName="max-h-[420px]"
               right={
-                <Link to={historyPath} className="text-[11.5px] font-bold text-cyan hover:underline">
-                  Trade History →
-                </Link>
+                role === 'admin' ? (
+                  <Link to="/admin/tradehistory" className="text-[11.5px] font-bold text-cyan hover:underline">
+                    Trade History →
+                  </Link>
+                ) : undefined
               }
             >
               {closedPositions.length ? (

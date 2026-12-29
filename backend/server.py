@@ -383,9 +383,23 @@ STRATEGY_CATALOG = [
     ("Jobbing", "Golden Strategy"), ("Indicator", "Golden Strategy"),
     ("Golden Crossover", "Golden Strategy"), ("EMA Crossover", "Golden Strategy"),
     ("SuperTrend", "Golden Strategy"), ("RSI Divergence", "Golden Strategy"),
+    ("One_Minute_Tick_Strategy", "Golden Strategy"),
+    ("Claude One Minute Tick", "Golden Strategy"), ("Claude Indicator", "Golden Strategy"),
     ("ChartingPlatform", "ChartingPlatform"), ("Cash", "ChartingPlatform"),
     ("Charting Signal", "ChartingPlatform"), ("Option Chain Signal", "ChartingPlatform"),
 ]
+
+# New improved "Pro" strategy variants — applied as NEW strategies (old strategies stay
+# unchanged). Pro variants use momentum-confirmed entries, higher profit exit targets
+# (1.6x), tighter protective stops (0.75x) and breakeven / trailing profit locking.
+PRO_SUFFIX = " Pro"
+_BASE_STRATEGY_CATALOG = list(STRATEGY_CATALOG)
+STRATEGY_CATALOG = (
+    list(_BASE_STRATEGY_CATALOG)
+    + [(name + PRO_SUFFIX, fam) for (name, fam) in _BASE_STRATEGY_CATALOG]
+    + [("EMA-20 + RSI Momentum" + PRO_SUFFIX, "Increnzo_Strategy"),
+       ("EMA-20 + RSI Momentum (Modified)" + PRO_SUFFIX, "Increnzo_Strategy")]
+)
 
 
 def seed():
@@ -748,6 +762,19 @@ def _client_lot(conn, username):
     except Exception:
         pass
     return 1
+
+
+def _primary_admin_username(conn):
+    """Username of the primary admin account used for 'admin runs all strategies' execution."""
+    try:
+        r = conn.execute(
+            "SELECT username FROM users WHERE role IN ('admin','superadmin') "
+            "ORDER BY CASE WHEN role='admin' THEN 0 ELSE 1 END, id LIMIT 1").fetchone()
+        if r and r["username"]:
+            return r["username"]
+    except Exception:
+        pass
+    return "admin"
 
 
 def _sync_client_lot(conn, username, lot, old_lot=None, charting=True, sync_symbols=True):
@@ -1389,11 +1416,64 @@ def auto_off_live_trading(conn=None, now=None, reason="Day complete"):
             conn.close()
 
 
+AUTO_ARM_SETTING_KEY = "auto_trade_arm_date"
+
+
+def auto_arm_daily_trading(conn=None, now=None):
+    """Automatically arm daily trading for every active client once per trading day
+    during market hours, so strategy trades are punched automatically all day
+    without anyone turning the Live Trading toggle ON manually.
+
+    Runs once per IST date (guarded by settings.auto_trade_arm_date). A client or
+    admin can still switch trading OFF later the same day; it will not be re-armed
+    until the next trading day. Live broker orders still only leave the system when
+    a broker account is connected (otherwise the order is paper/mock)."""
+    now = now or ist_now()
+    today = now.strftime("%Y-%m-%d")
+    if not (nse_market_open_now() or commodity_market_open_now()):
+        return []
+    if not live_trading_window_open(now):
+        return []
+    own = conn is None
+    if own:
+        conn = db()
+    armed = []
+    try:
+        row = conn.execute("SELECT value FROM settings WHERE key=?", (AUTO_ARM_SETTING_KEY,)).fetchone()
+        if row and str(row["value"] or "") == today:
+            return []
+        now_s = now.strftime("%Y-%m-%d %H:%M:%S")
+        for u in conn.execute("SELECT * FROM users WHERE role='user'").fetchall():
+            try:
+                if not subscription_active(u):
+                    continue
+            except Exception:
+                continue
+            uname = u["username"]
+            conn.execute("UPDATE users SET live_trading=1, live_trading_date=? WHERE id=?", (today, u["id"]))
+            conn.execute("UPDATE panels SET trading_status='On', updated_at=? WHERE lower(username)=lower(?)",
+                         (now_s, uname))
+            conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
+                         (uname, "System", "Trading auto-armed for " + today + " (market hours)", now_s))
+            armed.append(uname)
+        conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (AUTO_ARM_SETTING_KEY, today))
+        conn.commit()
+        return armed
+    finally:
+        if own:
+            conn.close()
+
+
 def _live_trading_reset_loop():
-    """Background worker: turns the daily Live Trading toggle OFF after day close."""
+    """Background worker: turns the daily Live Trading toggle OFF after day close
+    and automatically re-arms it for active clients when the market opens."""
     while True:
         try:
             auto_off_live_trading()
+        except Exception:
+            pass
+        try:
+            auto_arm_daily_trading()
         except Exception:
             pass
         _time.sleep(20.0)
@@ -2135,12 +2215,7 @@ def _inc_default_lot_size(symbol):
 
 
 def _inc_classify_exit_status(exit_status, side, entry_price, exit_price, target=0.0, stop_loss=0.0):
-    if _inc is not None:
-        try:
-            return _inc.classify_exit_status(exit_status, side, entry_price, exit_price, target, stop_loss)
-        except Exception:
-            pass
-    s = str(exit_status or "").upper()
+    s = str(exit_status or "").strip().upper()
     if "TARGET" in s:
         return "TARGET HIT"
     if "STOPLOSS" in s or "STOP_LOSS" in s or s in ("SL", "SL HIT"):
@@ -2205,6 +2280,31 @@ def inc_process_signal(conn, signal_id):
         if not _inc_segment_compatible(sig.get("segment") or "O", a.get("segment") or "O"):
             continue
         matched.append(a)
+    # ADMIN runs ALL strategies: every signal (rule + desk, any symbol/strategy) is punched
+    # for the primary admin account. Clients above only receive signals allowed by their
+    # active inc_allocations (allotted strategies). Exit signals only punch for admin when
+    # admin actually holds an open tranche to close.
+    try:
+        _adm_uname = _primary_admin_username(conn)
+    except Exception:
+        _adm_uname = ""
+    if _adm_uname and not any(str(a.get("username") or "").lower() == _adm_uname.lower() for a in matched):
+        _adm_trade_symbol = sig.get("trade_symbol") or (sig_symbol + (("-" + str(sig.get("strike"))) if sig.get("strike") else ""))
+        _adm_ok = True
+        if leg != "ENTRY":
+            _adm_ok = bool(conn.execute(
+                """SELECT id FROM inc_tranches WHERE lower(username)=lower(?) AND strategy=? AND trade_symbol=?
+                   AND side=? AND qty_remaining>0 LIMIT 1""",
+                (_adm_uname, sig_strategy, _adm_trade_symbol, side)).fetchone())
+        if _adm_ok:
+            matched.append({
+                "id": None, "username": _adm_uname, "service_name": sig_symbol,
+                "strategy_names": json.dumps([sig_strategy]) if sig_strategy else "[]",
+                "lot_size": 1, "order_type": "1", "product_type": "2", "active_status": "1",
+                "group_qty": 0, "segment": sig.get("segment") or "O",
+                "svc_lotsize": _inc_service_lotsize(conn, sig_symbol, sig.get("lot_size") or _inc_default_lot_size(sig_symbol)),
+                "svc_exchange": sig.get("exchange") or "NFO", "svc_segment": sig.get("segment") or "O",
+            })
     if not matched:
         _inc_result(conn, sig, "", sig_strategy, sig.get("trade_symbol") or sig_symbol, sig_type, action, price=price,
                     reason="no active allocation matched", status="REJECTED", now_s=now_s)
@@ -4146,9 +4246,38 @@ def _engine_signal(sc, cfg, family, strategy_name, now, rnd):
     """Ask the 42-strategy engine for an entry intent. Returns {side, qty, reason} or None."""
     if _se is None:
         return None
+    fam = str(family or "")
+    _sname = str(strategy_name or "")
+    is_pro = _sname.endswith(PRO_SUFFIX)
+    if fam == "ChartingPlatform":
+        # Signal-driven charting family (Cash / ChartingPlatform / Charting Signal / Option Chain
+        # Signal) punches a charting signal entry directly (same random-direction model as the
+        # ChartingPlatform bot).
+        side = "BUY" if rnd.random() < 0.56 else "SELL"
+        return {"side": side, "qty": max(1.0, float(cfg.get("qty") or 1)),
+                "reason": "CHARTING" + (" PRO" if is_pro else "")}
+    s = None
     try:
-        s = _se.create_strategy(strategy_name)
+        s = _se.create_strategy(_sname)
     except Exception:
+        _lookup = _sname[:-len(PRO_SUFFIX)].strip() if is_pro else _sname
+        try:
+            s = _se.create_strategy(_lookup)
+        except Exception:
+            # Admin catalog strategies without a dedicated engine class (e.g. SuperTrend, EMA
+            # Crossover, Golden Crossover, RSI Divergence, Increnzo rule scripts) fall back to a
+            # compatible engine strategy so every strategy in Admin -> Strategy Today executes.
+            _alias = {"Golden Strategy": "MomentumPicker", "Increnzo_Strategy": "MomentumPicker",
+                      "Scalping": "Multi Directional", "Pattern": "CandlestickPattern",
+                      "Option Strategy": "ShortStraddle"}.get(fam, "MomentumPicker")
+            try:
+                s = _se.create_strategy(_alias + PRO_SUFFIX if is_pro else _alias)
+            except Exception:
+                try:
+                    s = _se.create_strategy(_alias)
+                except Exception:
+                    s = None
+    if s is None:
         return None
     try:
         spot, _live = _engine_spot(sc["symbol"])
@@ -4180,12 +4309,27 @@ def _engine_signal(sc, cfg, family, strategy_name, now, rnd):
             return None
         first = enters[0]
         side_val = str(getattr(getattr(first, "side", None), "value", getattr(first, "side", "BUY")) or "BUY").upper()
+        if is_pro:
+            # NEW Pro strategies use momentum confirmation for better entry points: only take
+            # BUY entries when short-term trend is up and SELL entries when trend is down.
+            try:
+                _closes = [float(c.close) for c in candles]
+                _fast = sum(_closes[-5:]) / 5.0
+                _slow = sum(_closes[-15:]) / 15.0
+                if "SELL" in side_val:
+                    if _fast > _slow * 1.0002:
+                        return None
+                else:
+                    if _fast < _slow * 0.9998:
+                        return None
+            except Exception:
+                pass
         try:
             qty = float(sum(float(getattr(i, "qty", 1) or 1) for i in enters))
         except Exception:
             qty = float(cfg.get("qty") or 1)
         return {"side": "SELL" if "SELL" in side_val else "BUY", "qty": max(1.0, min(qty, 100.0)),
-                "reason": str(getattr(first, "reason", "") or "SIGNAL")[:40] or "SIGNAL"}
+                "reason": (str(getattr(first, "reason", "") or "SIGNAL")[:36] or "SIGNAL") + (" PRO" if is_pro else "")}
     except Exception:
         return None
 
@@ -4381,6 +4525,10 @@ def _engine_cycle(force=False):
             auto_off_live_trading(conn)
         except Exception:
             pass
+        try:
+            auto_arm_daily_trading(conn)
+        except Exception:
+            pass
         # ---- manage open positions ----
         for pos in conn.execute("SELECT * FROM positions WHERE status='OPEN' ORDER BY id").fetchall():
             try:
@@ -4400,20 +4548,54 @@ def _engine_cycle(force=False):
                 reason = None
                 exit_px = cur_px
                 pts = (cur_px - entry_px) * sign
-                if target > 0 and pts >= target:
-                    reason = "TARGET"
-                    exit_px = round(entry_px + sign * target, 2)
-                elif sl > 0 and pts <= -sl:
-                    reason = "STOPLOSS"
-                    exit_px = round(entry_px - sign * sl, 2)
+                is_pro_pos = bool(notes.get("pro_strategy"))
+                if is_pro_pos:
+                    # NEW Pro strategies: breakeven + trailing profit lock so winners keep more profit.
+                    peak = max(float(notes.get("pro_peak") or 0.0), pts)
+                    notes["pro_peak"] = round(peak, 4)
+                    be_armed = bool(notes.get("pro_be"))
+                    if not be_armed and pts > 0 and (
+                            (sl > 0 and pts >= 0.5 * sl) or (target > 0 and pts >= 0.25 * target)):
+                        be_armed = True
+                        notes["pro_be"] = True
+                    if target > 0 and pts >= target:
+                        reason = "TARGET"
+                        exit_px = round(entry_px + sign * target, 2)
+                    elif not be_armed and sl > 0 and pts <= -sl:
+                        reason = "STOPLOSS"
+                        exit_px = round(entry_px - sign * sl, 2)
+                    elif be_armed:
+                        trail_pts = 0.0
+                        if target > 0 and peak >= target * 0.6:
+                            trail_pts = max(0.0, peak - max(target * 0.25, (sl or target * 0.2) * 0.5))
+                        if pts <= trail_pts:
+                            reason = "TRAILING_STOP" if trail_pts > 0 else "BREAKEVEN"
+                            exit_px = round(entry_px + sign * trail_pts, 2)
+                    if reason is None:
+                        plan = pos["exit_time_plan"] or ""
+                        try:
+                            due = now >= datetime.strptime(plan[:19], "%Y-%m-%d %H:%M:%S")
+                        except Exception:
+                            due = bool(plan and plan[:16] <= now.strftime("%Y-%m-%d %H:%M"))
+                        if due:
+                            reason = "TIME_EXIT"
+                    if notes.get("pro_peak") or notes.get("pro_be"):
+                        conn.execute("UPDATE positions SET notes=? WHERE id=?", (json.dumps(notes), pos["id"]))
                 else:
-                    plan = pos["exit_time_plan"] or ""
-                    try:
-                        due = now >= datetime.strptime(plan[:19], "%Y-%m-%d %H:%M:%S")
-                    except Exception:
-                        due = bool(plan and plan[:16] <= now.strftime("%Y-%m-%d %H:%M"))
-                    if due:
-                        reason = "TIME_EXIT"
+                    if target > 0 and pts >= target:
+                        reason = "TARGET"
+                        exit_px = round(entry_px + sign * target, 2)
+                    elif sl > 0 and pts <= -sl:
+                        reason = "STOPLOSS"
+                        exit_px = round(entry_px - sign * sl, 2)
+                    else:
+                        plan = pos["exit_time_plan"] or ""
+                        try:
+                            due = now >= datetime.strptime(plan[:19], "%Y-%m-%d %H:%M:%S")
+                        except Exception:
+                            due = bool(plan and plan[:16] <= now.strftime("%Y-%m-%d %H:%M"))
+                        if due:
+                            reason = "TIME_EXIT"
                 if reason:
                     _engine_close_position(conn, pos, exit_px, reason, by="Engine", now=now)
                     summary["exits"] += 1
@@ -4424,38 +4606,118 @@ def _engine_cycle(force=False):
         except Exception:
             pass
         # ---- entries for active scripts ----
+        # ADMIN: punches trades for ALL strategies under the admin account — every script in
+        #        Strategy Bot (even paused / Increnzo / ChartingPlatform scripts) PLUS every
+        #        built-in strategy in the Admin -> Strategy Today catalog. No client allotment
+        #        or client Live Trading toggle is needed for admin.
+        # CLIENT: only strategies allotted to that client (client_scripts.active=1) and whose
+        #        bot is active (scripts.trading / task_status Running) are punched for them.
         live_exec = get_setting("engine_live_exec", "0") == "1"
-        rows = conn.execute("""
+        client_rows = [dict(r) for r in conn.execute("""
             SELECT cs.id AS csid, cs.user_id, cs.active AS cs_active,
                    s.id AS sid, s.main_strategy, s.strategy, s.symbol, s.exchange, s.config, s.owner, s.trading,
                    u.username, u.name AS uname, u.account_type, u.live_trading, u.live_trading_date, u.service_end,
-                   g.group_name
+                   g.group_name, 0 AS is_admin_row
             FROM client_scripts cs
             JOIN scripts s ON s.id = cs.script_id
             JOIN users u ON u.id = cs.user_id
             LEFT JOIN groups g ON g.id = s.group_id
-            -- Admin panel runs ALL strategies: every allotted active strategy script is traded
-            -- even if the bot is paused in Strategy Bot. Each client only receives trades for
-            -- strategies allotted to them (client_scripts) with their own Lot count.
             WHERE cs.active = 1 AND u.role = 'user'
               AND u.service_end IS NOT NULL AND u.service_end >= ?
               AND COALESCE(s.main_strategy, '') != ?
+              AND (s.trading = 1 OR s.task_status = 'Running')
             ORDER BY (CASE WHEN lower(coalesce(json_extract(s.config,'$.trade_execution'),'')) LIKE 'live%' THEN 0 ELSE 1 END), cs.id
-        """, (TODAY, INCRENZO_FAMILY)).fetchall()
+        """, (TODAY, INCRENZO_FAMILY)).fetchall()]
+        admin_username = _primary_admin_username(conn)
+        admin_script_rows = [dict(r) for r in conn.execute("""
+            SELECT 0 AS csid, 0 AS user_id, 1 AS cs_active,
+                   s.id AS sid, s.main_strategy, s.strategy, s.symbol, s.exchange, s.config, s.owner, s.trading,
+                   ? AS username, 'Admin' AS uname, 'live' AS account_type,
+                   1 AS live_trading, ? AS live_trading_date, '2099-12-31' AS service_end,
+                   COALESCE(g.group_name, s.owner, 'Engine') AS group_name, 1 AS is_admin_row
+            FROM scripts s LEFT JOIN groups g ON g.id = s.group_id
+            ORDER BY s.id
+        """, (admin_username, today)).fetchall()]
+        _seen_admin_names = {str(r.get("strategy") or "").strip() for r in admin_script_rows}
+        admin_catalog_rows = []
+        for _idx, (_cname, _cfam) in enumerate(STRATEGY_CATALOG):
+            if not _cname or _cname in _seen_admin_names:
+                continue
+            _seen_admin_names.add(_cname)
+            _acfg = {
+                "username": admin_username, "strategy": _cname, "symbol": "NIFTY",
+                "exchange": "NFO", "instrument": "FUTIDX",
+                "entry_time": "09:15:00", "exit_time": "15:15:00", "exit_day": "Intraday",
+                "trade_execution": "Mock Trade", "ts_type": "Point", "working_days": WEEKDAYS,
+                "target": 20, "sl": 10, "qty": 1, "trade_count": 1,
+                "trade_type": "SELL" if _cfam == "Option Strategy" else "BUY",
+            }
+            _is_pro_cat = _cname.endswith(PRO_SUFFIX)
+            if _is_pro_cat:
+                _acfg["pro_strategy"] = True
+            admin_catalog_rows.append({
+                "csid": 0, "user_id": 0, "cs_active": 1,
+                "sid": -(_idx + 1), "main_strategy": _cfam, "strategy": _cname,
+                "symbol": "NIFTY", "exchange": "NFO", "config": json.dumps(_acfg),
+                "owner": "Admin", "trading": 1,
+                "username": admin_username, "uname": "Admin", "account_type": "live",
+                "live_trading": 1, "live_trading_date": today, "service_end": "2099-12-31",
+                "group_name": "-", "is_admin_row": 1, "is_pro_row": 1 if _is_pro_cat else 0,
+            })
+        # CLIENT Pro strategies: for every active allowed/allotted client strategy, also run
+        # its NEW "Pro" variant as a separate strategy (old allotted strategy stays unchanged).
+        client_pro_rows = []
+        for _cr in client_rows:
+            try:
+                _pcfg = json.loads(_cr.get("config") or "{}")
+                if not isinstance(_pcfg, dict):
+                    _pcfg = {}
+            except Exception:
+                _pcfg = {}
+            _pcfg = dict(_pcfg)
+            _pcfg["pro_strategy"] = True
+            _pbase = str(_cr.get("strategy") or "").strip()
+            _pr = dict(_cr)
+            _pr["csid"] = -((abs(int(_cr.get("csid") or 0)) or 1) + 5000)
+            _pr["sid"] = -((abs(int(_cr.get("sid") or 0)) or 1) + 5000)
+            _pr["strategy"] = _pbase + PRO_SUFFIX
+            _pr["config"] = json.dumps(_pcfg)
+            _pr["group_name"] = "-"
+            _pr["is_admin_row"] = 0
+            _pr["is_pro_row"] = 1
+            client_pro_rows.append(_pr)
+        rows = client_rows + client_pro_rows + admin_script_rows + admin_catalog_rows
         if get_setting("data_feed", "Active") != "Active":
             rows = []  # Data feed stopped from Panel Track: no new entries, open positions still managed
         now_hm = now.strftime("%H:%M:%S")
         entry_cap = max(500, len(rows) + 1)
         entered = 0
+        # MARKET-OPEN GUARANTEED PUNCH: on the first engine cycle after market open
+        # (once per trading day) every strategy punches its trade setup immediately —
+        # all admin strategies + every client's allowed old & new Pro strategies —
+        # even if its intraday signal condition has not triggered yet. After this first
+        # punch all subsequent trades follow each strategy's normal trade setup.
+        open_punch = False
+        if not force and rows:
+            try:
+                if nse_market_open_now() and get_setting("engine_open_punch_date", "") != today:
+                    open_punch = True
+            except Exception:
+                open_punch = False
+        force_entry = force or open_punch
+        # A forced cycle must not open the same trade once per allotted strategy:
+        # keep at most one forced-cycle entry per user + symbol + side + instrument kind
+        # (admin rows / market-open punch get one entry per strategy script so ALL strategies punch).
+        force_seen = set()
         for sc in rows:
             if entered >= entry_cap:
                 break
             try:
                 # Daily Live Trading toggle: normal cycles skip a user unless the top-bar
-                # Live Trading toggle is ON for today. Admin Force Run is allowed to open
-                # paper/mock positions even when the toggle is off (live routing still
-                # requires the toggle, see want_live below).
-                if not _live_trading_active(sc, now) and not force:
+                # Live Trading toggle is ON for today. Admin Force Run / market-open punch is
+                # allowed to open paper/mock positions even when the toggle is off (live routing
+                # still requires the toggle, see want_live below).
+                if not _live_trading_active(sc, now) and not force_entry:
                     summary["skipped"] += 1
                     continue
                 is_open = bool(conn.execute("SELECT id FROM positions WHERE script_id=? AND username=? AND status='OPEN'",
@@ -4466,9 +4728,11 @@ def _engine_cycle(force=False):
                     cfg = {}
                 family = sc["main_strategy"] or "Scalping"
                 strategy_name = sc["strategy"] or family
+                is_admin_row = bool(sc.get("is_admin_row"))
+                is_pro = bool(sc.get("is_pro_row")) or str(strategy_name).endswith(PRO_SUFFIX) or bool(cfg.get("pro_strategy"))
                 panel = conn.execute("SELECT * FROM panels WHERE username=?", (sc["username"],)).fetchone()
                 if panel:
-                    if str(panel["trading_status"] or "On") != "On" and not force:
+                    if str(panel["trading_status"] or "On") != "On" and not force_entry:
                         summary["skipped"] += 1
                         continue
                     try:
@@ -4505,13 +4769,13 @@ def _engine_cycle(force=False):
                 entry_time = str(cfg.get("entry_time") or ("09:00:00" if _is_mcx_script else "09:15:00"))
                 exit_time = str(cfg.get("exit_time") or ("23:14:00" if _is_mcx_script else "15:14:00"))
                 in_window = (entry_time[:8] <= now_hm <= exit_time[:8])
-                if (not sc_open) and not force:
+                if (not sc_open) and not force_entry:
                     continue
-                if sc_open and not in_window and not force:
+                if sc_open and not in_window and not force_entry:
                     summary["skipped"] += 1
                     continue
                 intent = _engine_signal(sc, cfg, family, strategy_name, now, rnd)
-                if intent is None and not force:
+                if intent is None and not force_entry:
                     summary["skipped"] += 1
                     continue
                 if intent is not None:
@@ -4534,16 +4798,44 @@ def _engine_cycle(force=False):
                 sym_u = str(sc["symbol"] or "NIFTY").upper().split()[0]
                 lot_size = float(TRADE_LOT_SIZES.get(sym_u, 1) or 1)
                 qty = lots * lot_size
+                force_key = ""
+                if force_entry:
+                    _family_key = "OPT" if family in ("Option Strategy", "Backtest") else "FUT"
+                    if is_admin_row or open_punch:
+                        _family_key = "S%s" % sc["sid"]
+                    elif is_pro:
+                        _family_key = "P%s" % sc["sid"]
+                    force_key = "|".join((str(sc["username"] or "").lower(), sym_u, side, _family_key))
+                    if force_key in force_seen:
+                        summary["skipped"] += 1
+                        continue
+                    duplicate_open = conn.execute(
+                        """SELECT id FROM positions WHERE username=? AND upper(symbol)=? AND upper(trade_type)=?
+                           AND status='OPEN' AND COALESCE(json_extract(notes,'$.force_key'),'')=?""",
+                        (sc["username"], sym_u, side, force_key),
+                    ).fetchone()
+                    if duplicate_open:
+                        force_seen.add(force_key)
+                        summary["skipped"] += 1
+                        continue
                 entry_px, spot = _engine_instrument_price(family, sc["symbol"], cfg, None, None, rnd)
                 target = float(cfg.get("target") or 0)
                 sl = float(cfg.get("sl") or 0)
+                if is_pro:
+                    # NEW Pro variants (old strategies unchanged): bigger profit exit point
+                    # (target x1.6) and tighter protective stop (SL x0.75) + breakeven / trailing
+                    # profit lock handled in the open-position manager below.
+                    if target > 0:
+                        target = round(target * 1.6, 4)
+                    if sl > 0:
+                        sl = round(sl * 0.75, 4)
                 if str(cfg.get("ts_type") or "Point").lower().startswith("perc"):
                     target_pts = round(entry_px * target / 100.0, 2) if target else 0
                     sl_pts = round(entry_px * sl / 100.0, 2) if sl else 0
                 else:
                     target_pts = target
                     sl_pts = sl
-                if sc_open and in_window:
+                if sc_open and (in_window or open_punch):
                     exit_plan = "%s %s" % (today, exit_time[:8])
                 else:
                     exit_plan = (now + timedelta(seconds=30)).strftime("%Y-%m-%d %H:%M:%S")
@@ -4551,14 +4843,20 @@ def _engine_cycle(force=False):
                              and _live_trading_active(sc, now) and (sc["account_type"] or "live") != "demo")
                 notes = {"entry_spot": round(spot, 2), "entry_prem": entry_px if family in ("Option Strategy", "Backtest") else None,
                          "lots": lots, "lot_size": lot_size, "units": qty,
-                         "forced": bool(force and (not is_open or not in_window)), "signal": reason_txt,
-                         "engine": _se is not None}
+                         "forced": bool((force_entry and (not is_open or not in_window or open_punch))),
+                         "open_punch": bool(open_punch), "signal": reason_txt,
+                         "engine": _se is not None, "admin_all_strategies": bool(is_admin_row),
+                         "pro_strategy": bool(is_pro)}
+                if force_key:
+                    notes["force_key"] = force_key
                 cur = conn.execute("INSERT INTO positions (username, script_id, strategy_family, strategy_name, symbol, exchange, trade_type, qty, entry_price, entry_time, exit_time_plan, target, sl, status, execution_mode, group_name, notes, last_price, last_pnl, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                                    (sc["username"], sc["sid"], family, strategy_name, sc["symbol"] or "NIFTY", sc["exchange"] or "NFO",
                                     side, qty, entry_px, now_str, exit_plan, target_pts, sl_pts, "OPEN",
                                     "Live Trade" if want_live else "Mock Trade", sc["group_name"] or sc["owner"] or "Engine",
                                     json.dumps(notes), entry_px, 0, now_str, now_str))
                 pid = cur.lastrowid
+                if force_key:
+                    force_seen.add(force_key)
                 _eng_instr = str(cfg.get("instrument") or cfg.get("instrument_type") or "")
                 _eng_is_opt = "OPT" in _eng_instr.upper()
                 res = _engine_execute_order(conn, sc["username"], sc["symbol"] or "NIFTY", sc["exchange"] or "NFO", side, qty, entry_px,
@@ -4581,6 +4879,9 @@ def _engine_cycle(force=False):
                 entered += 1
             except Exception as e:
                 summary["errors"].append("entry %s: %s" % (sc["csid"], e))
+        if open_punch:
+            conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('engine_open_punch_date', ?)", (today,))
+            summary["open_punch"] = True
         conn.execute("UPDATE panels SET running_trade = (SELECT COUNT(*) FROM positions p WHERE p.username = panels.username AND p.status='OPEN')")
         summary["open_positions"] = conn.execute("SELECT COUNT(*) AS n FROM positions WHERE status='OPEN'").fetchone()["n"]
         conn.commit()
@@ -5550,6 +5851,39 @@ def _charting_defaults(conn, username, segment):
     }
 
 
+def _ensure_admin_charting_settings(conn):
+    """Admin runs ALL strategies: make sure the primary admin account has saved
+    ChartingPlatform settings (NSE_Option + BSE_Option) so the ChartingPlatform
+    bot also punches trades for admin. Existing admin settings are never changed."""
+    try:
+        uname = _primary_admin_username(conn)
+        if not uname:
+            return
+        tags = [r["name"] for r in conn.execute("SELECT name FROM strategy_tags ORDER BY id").fetchall()]
+        if not tags:
+            tags = list(DEFAULT_STRATEGY_TAGS)
+        now_s = ist_now().strftime("%Y-%m-%d %H:%M:%S")
+        for seg, meta in CHARTING_SEGMENTS.items():
+            exists = conn.execute(
+                "SELECT id FROM charting_settings WHERE lower(username)=lower(?) AND segment=?",
+                (uname, seg)).fetchone()
+            if exists:
+                continue
+            symbols = list(CHARTING_INDEX_SYMBOLS.get(meta["exchange"], CHARTING_INDEX_SYMBOLS["NFO"]))
+            symbol_lots = {s: 1 for s in symbols}
+            conn.execute("""INSERT OR IGNORE INTO charting_settings
+                (username, segment, exchange, instrument, status, admin_status, lots, trade_count,
+                 max_profit, max_loss, running_trade, strategy_tags, symbols, symbol_lots, exit_day,
+                 fund, created_at, updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                         (uname, seg, meta["exchange"], meta["instruments"][0], "On", "On", 1,
+                          int(meta["default_trade_count"]), 0, 0, 2, json.dumps(tags),
+                          json.dumps(symbols), json.dumps(symbol_lots), "Intraday", 0, now_s, now_s))
+        conn.commit()
+    except Exception:
+        pass
+
+
 def _charting_public(row):
     def _jlist(v):
         try:
@@ -5923,6 +6257,14 @@ def _charting_bot_cycle(only_username=None):
                 auto_off_live_trading(conn)
             except Exception:
                 pass
+            try:
+                auto_arm_daily_trading(conn)
+            except Exception:
+                pass
+            try:
+                _ensure_admin_charting_settings(conn)
+            except Exception:
+                pass
             summary["closed"] = _charting_manage_positions(conn, now, rnd, only_username)
             rows = conn.execute("""SELECT cs.* FROM charting_settings cs JOIN users u ON lower(u.username)=lower(cs.username)
                                    WHERE lower(cs.status)='on' ORDER BY cs.id""").fetchall()
@@ -5933,7 +6275,8 @@ def _charting_bot_cycle(only_username=None):
                 uinfo = summary["users"].setdefault(str(uname).lower(), {"opened": 0, "closed": 0, "note": "", "segments": {}})
                 try:
                     urow = conn.execute("SELECT * FROM users WHERE lower(username)=lower(?)", (uname,)).fetchone()
-                    if not urow or urow["role"] != "user":
+                    # Admin runs ALL strategies: admin's ChartingPlatform settings are also punched.
+                    if not urow or urow["role"] not in ("user", "admin", "superadmin"):
                         continue
                     seg = _charting_norm_segment(cfg["segment"])
                     if not seg:
@@ -5948,7 +6291,10 @@ def _charting_bot_cycle(only_username=None):
                         _note("NSE market closed — no new entries")
                         summary["skipped"] += 1
                         continue
-                    if not _live_trading_active(urow, now):
+                    # Admin runs ALL strategies: admin ChartingPlatform settings are punched
+                    # for every active strategy without the daily client Live Trading toggle.
+                    is_admin_acct = str(urow["role"] or "") in ("admin", "superadmin")
+                    if not is_admin_acct and not _live_trading_active(urow, now):
                         _note("Live Trading OFF — turn ON daily from the top-bar toggle")
                         summary["skipped"] += 1
                         continue
@@ -8821,6 +9167,8 @@ class Handler(BaseHTTPRequestHandler):
         return None  # all
 
     def api_trades(self, body, query, user):
+        if user["role"] != "admin":
+            return self._send(403, {"Status": False, "message": "Trade History is available only to Admin"})
         family = body.get("MainStrategy") or (query.get("family") or ["All"])[0] or "All"
         frm = normalize_date(body.get("From_date") or (query.get("from") or [""])[0])
         to = normalize_date(body.get("To_date") or (query.get("to") or [""])[0])
@@ -12885,6 +13233,8 @@ class Handler(BaseHTTPRequestHandler):
             lines = ["## " + title] + (["" + subtitle] if subtitle else []) + [""] + [" | ".join(str(c) for c in cols)] + ["-" * 100] + [" | ".join(str(v if v is not None else "") for v in r) for r in rows[1:]]
             base = re.sub(r"[^A-Za-z0-9_-]+", "_", title)[:40] or "report"
         elif kind == "trades":
+            if user["role"] != "admin":
+                return self._send(403, {"Status": False, "message": "Trade History export is available only to Admin"})
             fam = str(body.get("family") or body.get("MainStrategy") or "All")
             frm = normalize_date(body.get("from") or body.get("From_date") or "")
             to = normalize_date(body.get("to") or body.get("To_date") or "")
@@ -12940,7 +13290,7 @@ class Handler(BaseHTTPRequestHandler):
                 return True
             trs = [t for t in trs if _exp_match(t)]
             cols = ["#", "Contract", "Underlying", "Segment", "Lots", "Lot Size", "Strategy", "Strategy Tag", "Index", "Data Source",
-                    "Date", "User", "Family", "Type", "Entry Time", "Entry", "Exit Time", "Exit", "Live Price", "Live P&L", "PnL", "PnL %", "Exit Reason", "Mode"]
+                    "Date", "Family", "Type", "Entry Time", "Entry", "Exit Time", "Exit", "Live Price", "Live P&L", "PnL", "PnL %", "Exit Reason", "Mode"]
             rows = [cols]
             tot = 0.0
             for i, t in enumerate(trs, 1):
@@ -12948,7 +13298,7 @@ class Handler(BaseHTTPRequestHandler):
                 tot += float(t.get("pnl") or 0)
                 rows.append([i, t.get("contract_symbol"), t.get("symbol"), t.get("segment"), round(lots_count_exp, 4), t.get("lot_size"),
                              t.get("strategy_name"), t.get("strategy_tag"), t.get("index_name"), t.get("data_source"),
-                             str(t.get("created_at") or "")[:10], t.get("username"), t.get("strategy_family"), t.get("trade_type"),
+                             str(t.get("created_at") or "")[:10], t.get("strategy_family"), t.get("trade_type"),
                              t.get("entry_time"), t.get("entry_price"), t.get("exit_time"), t.get("exit_price"),
                              lf["live_price"], lf["live_pnl"], t.get("pnl"), lf["pnl_pct"], t.get("exit_reason"), t.get("execution_mode")])
             title = "Trade History - %s" % (f_seg or fam or "All")
@@ -14252,9 +14602,17 @@ def main():
         conn.commit()
     except Exception:
         pass
+    try:
+        _ensure_admin_charting_settings(conn)
+    except Exception:
+        pass
     conn.close()
     try:
         auto_off_live_trading()
+    except Exception:
+        pass
+    try:
+        auto_arm_daily_trading()
     except Exception:
         pass
     print(f"  {COMPANY} clone panel running at http://localhost:{port}")

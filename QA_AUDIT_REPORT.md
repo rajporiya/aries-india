@@ -20,11 +20,11 @@
 | 9 | **MEDIUM** | No validation on plan price/duration (negative price/duration, 100-year free plan accepted) | `POST /backend/addnewplan` |
 | 10 | **MEDIUM** | Client update accepts invalid `plan_id` (corrupts data), invalid `account_type`, invalid `service_end` (shows Active forever) | `PUT /backend/updateclient` |
 | 11 | **MEDIUM** | Broker credentials/PINs stored in plaintext in SQLite; “connected / Live Trading ON” without validating credentials | `broker_accounts`, `POST /backend/ConnectBroker`, `POST /backend/Broker` |
-| 12 | **MEDIUM** | Weak/default credentials everywhere (`client123`, `admin123`, `subadmin123`, `super123`), no forced password change | client create, login page |
+| 12 | **MEDIUM** | Weak/default credentials everywhere, no forced password change | client create, login page |
 | 13 | **LOW** | Registration allows HTML metacharacters in usernames (`qa_bad"<x>` accepted) — no XSS found in tested pages, but input policy is unsafe | `POST /backend/register` |
 | 14 | **LOW** | 6 SPA pages are defined twice in `app.js` (dead code; last definition silently wins) | `public/app.js` |
 | 15 | **LOW** | SubAdmin can read live-trading/broker status of non-scoped clients | `GET /backend/TradingStatus/{username}` |
-| 16 | **LOW** | Ticket reply returns success for non-e xistent ticket IDs (silent no-op); subadmin scope | `PUT /backend/tickets/reply` |
+| 16 | **LOW** | Ticket reply returns success for non-existent ticket IDs (silent no-op); subadmin scope | `PUT /backend/tickets/reply` |
 | 17 | **LOW** | `_client_ip()` ignores `X-Forwarded-For` → behind a reverse proxy all users share one rate-limit bucket (global lockouts) | `server.py` `_client_ip` |
 | 18 | **LOW** | Demo clock hardcoded `TODAY = 2026-12-17` on server and `TODAY_STR` in `app.js` (status/validity use fixed date, not today) | `server.py`, `public/app.js` |
 | 19 | **LOW** | Rate limiter is in-memory only (resets on restart; not shared across workers) | `_RATE_BUCKETS` |
@@ -43,7 +43,7 @@
 - **Fix:** never put the code in the HTTP response; deliver only via email/SMS or show it only in an explicit local-dev mode protected by an env flag AND bind to localhost. Invalidate sessions, log/alert resets, require email possession.
 
 ### 2. CRITICAL — Public login page exposes working admin credentials
-- **Code/UI:** `renderLogin` renders the “Demo accounts — click to fill” box with working `superadmin / super123`, `admin / admin123`, `subadmin / subadmin123` and fills the form on click.
+- **Code/UI:** `renderLogin` previously rendered a demo-accounts click-to-fill box with working credentials and filled the form on click (removed).
 - **Impact:** anyone who opens the site can sign in as SuperAdmin/Admin. The default passwords are also weak and there is no forced-change flow.
 - **Fix:** remove the demo box for production builds, set strong unique passwords, force change on first login, optionally disable public SuperAdmin login URL.
 
@@ -101,7 +101,7 @@
 - **Fix:** encrypt secrets at rest or keep them in env/secret store; test credentials against the broker on connect; show “Connected” only after a successful broker API call; never return `has_credentials` for empty placeholders.
 
 ### 12. MEDIUM — Default / weak credentials and no forced change
-- Login page shows admin passwords; new clients default to `client123` (placeholder “default: client123”) and subadmins default to `subadmin123`; SuperAdmin/Admin seeded passwords are weak. `register` allows 4-character passwords.
+- Login page shows admin passwords; new clients and subadmins previously received static default passwords; seeded SuperAdmin/Admin passwords were weak. `register` allows 4-character passwords.
 - **Fix:** strong password policy (≥ 8 chars, mix), generate random onboarding passwords or email invite links, force change on first login, remove demo credentials from the public page.
 
 ### 13–19. LOW / code quality

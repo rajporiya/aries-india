@@ -33,11 +33,7 @@ Windows one-click: double-click **`run.bat`**.
 Requires only Python 3.10+ (tested on Python 3.14). No `pip install` needed.
 
 ### Panel logins (clean database — no demo clients)
-| Role | Username | Password | Lands on |
-|---|---|---|---|
-| **SuperAdmin** (reseller owner) | `superadmin` | `super123` | `#/superadmin/dashboard` |
-| **Admin** | `admin` | `admin123` | `#/admin/dashboard` |
-| **SubAdmin** (Rahul Sharma) | `subadmin` | `subadmin123` | `#/subadmin/dashboard` |
+No static/default passwords ship with the app. On first run (`--reset` or a fresh database) the seeded **admin**, **subadmin** and **superadmin** accounts get cryptographically random initial passwords printed once in the server console (or set `ADMIN_PASSWORD`, `SUBADMIN_PASSWORD`, `SUPERADMIN_PASSWORD` environment variables before first run). Seeded accounts must change their password on first login. Newly created clients / subadmins / admins without a password get a random temporary password returned once in the API response and toast (forced change on first login).
 
 **Demo data removed (dynamic only):** the 2 extra demo subadmins (`priya`, `arjun`) and all 14 demo clients (`user`, `rahul_trader`, `priya_invest`, `amit_k`, `neha_s`, `vikram_r`, `sneha_p`, `karan_m`, `divya_n`, `rohit_g`, `anita_j`, `manish_t`, `pooja_v`, `suresh_b`) were removed together with everything owned by them — panels (14), allotted scripts (44), user tags, script logs, trades (13,101), signals (13,988), trade responses (12), plan requests, tickets, wallet transactions, broker key, saved backtests/presets. Only the three login accounts above remain; `seed()` now creates only `admin` + `subadmin` (+ `superadmin` via migration) and the automatic 13,000-trade ChartingPlatform demo feed is disabled, so a fresh DB starts empty and everything (plans, clients, panels, bots, signals, trades, admin trades, responses) is created dynamically from the panel. Admin's 5 plans, 5 bots/scripts, 6 strategy tags, 4 release updates, 2 admin offers and 1 saved backtest/preset remain as configuration. The login page has click-to-fill chips for SuperAdmin / Admin / SubAdmin only.
 
@@ -52,12 +48,6 @@ Requires only Python 3.10+ (tested on Python 3.14). No `pip install` needed.
 - Sidebar with section headers (USERS / TRADING / AUTOMATION / SUPPORT), active link highlight, role label, user card, logout
 - Top bar with **live ticker** (NIFTY 50, BANKNIFTY, FINNIFTY & major NSE indices streamed over **WebSocket every ~1s**, REST fallback every 2s), Ticket / Data Start / Wallet / Announcements icon buttons, user avatar + Logout
 - Responsive layout (collapsible sidebar on mobile), toast notifications, confirm dialogs, modal forms, empty states
-
-### Login IP capture (same payload as original Aries site)
-- The sign-in request now sends the user's public IP with the credentials — `POST /backend/login {Username, ip, password}` (example captured from the original site: `Username: "divyasingh"`, `ip: "47.11.100.68"`, `password: "..."`). Signup (`POST /backend/register`) also sends `ip`.
-- Browser lookup (`frontend/src/lib/clientIp.ts`, legacy `public/app.js` `clientIpLookup()`): tries `api.ipify.org` → `api64.ipify.org` → `ipapi.co` → `ipwho.is` (2.5 s timeout each), caches the result in `sessionStorage` as `ap_client_ip`, and is pre-warmed when the login page opens. If every provider fails the field is empty and the server falls back to the request's peer / proxy address — login is never blocked.
-- Backend (`api_login` / `api_register`): validates `ip` as IPv4/IPv6 with the stdlib `ipaddress` module, stores it in `sessions.ip` and updates `users.ip_address` (shown on **Client IP**, My Profile `session_ip`), returns `ip` in the login response, and records it in the new `activity_logs.ip` column for Login/Logout. **Admin → Reports & Logs → User Logs** now has an **IP** column (included in search, CSV and PDF exports) and legacy log tables include it too. Login/forgot rate limits still key on the server-observed peer address, so a spoofed body `ip` cannot bypass lockouts.
-- Existing databases get `activity_logs.ip` automatically via `ensure_migrations()` on server start.
 
 ### Admin panel
 | Page | What works |
@@ -205,9 +195,14 @@ Replicates how users connect their demat / broker account on `tools.ariesindiare
 - **Backend endpoints:** `POST /backend/register` (public), `GET /backend/plans` (now public too), `GET /backend/payment/info`, `POST /backend/payment/order`, `POST /backend/payment/verify`, `POST /backend/subscribe/free`, `GET /backend/payment/history`, `GET /backend/payments` (Admin), `GET/PUT /backend/payment/config` (Admin).
 - **Verified end-to-end** with a mock Razorpay Orders API (`RAZORPAY_API_BASE` env override): signup → gate 403 → order → bad signature rejected → good signature activates plan (till 2027-01-16) → dashboard unlocks; manual UPI → admin approve → activates; free plan instant activation; admin Payment Settings saved; test users/payments cleaned afterwards. Current state: Razorpay disabled (add your real `rzp_live_...` / `rzp_test_...` keys in Payment Settings to enable instant online payments), UPI ID `aries@upi` set for manual flow. `admin/expiry` behavior uses `TODAY = 2026-12-17` (demo clock); expired seeded client `priya_invest` is left expired so you can see the subscription-required flow.
 
-## Admin-only: AI Research — TradingAgents integration (`#/admin/ai-research`)
+## Admin-only: AI Research — TradingAgents integration (`#/admin/ai-research` & `#/admin/trading-agent-git-repo`)
 
-The admin panel now has a **TOOLS → 🤖 AI Research** page wired to the real [TauricResearch/TradingAgents](https://github.com/TauricResearch/TradingAgents) v1.0.3 CLI (Apache-2.0) running locally.
+The admin panel has a **TOOLS → 🤖 AI Research** page and a **TOOLS → Treding Agent Git Repo** page (`#/admin/trading-agent-git-repo`, with a GitHub Repo link to `https://github.com/tauricresearch/tradingagents`) wired to the real [TauricResearch/TradingAgents](https://github.com/TauricResearch/TradingAgents) v1.0.3 CLI (Apache-2.0) running locally.
+
+### Dynamic per-run AI selection (any provider / model / requirement)
+- The **New Research Run** form lets the admin choose **AI Provider**, **AI Model** (curated suggestions or any model id typed in), **API Key** (per-run override or saved default), **Base URL** (for OpenAI-compatible Ollama/vLLM/LM Studio/custom servers), **Reasoning Effort**, **Symbol**, **Research Skill**, **Time Limit** and the **requirement / question**, then starts the run.
+- `POST /backend/ai-research/run` accepts optional `provider`, `model`, `api_key`, `base_url`, `reasoning` for that run; anything omitted falls back to saved Settings (`.env`). The backend resolves `provider/model` (blank model → provider's default suggestion), passes `--model provider/model` + provider key env to the TradingAgents CLI, and stores the provider/model used on the `ai_research` row.
+- Verified end-to-end on this machine: CLI built in `backend/tools/tradingagents/dist/cli/main.js` (`v1.0.3`), login `admin`, nav **Treding Agent Git Repo** visible, per-run OpenAI-compatible model runs #1/#3/#4 and UI run #5 reached `COMPLETED` with saved answer/tokens/model; changing model per run (`mock-model` → `mock-model-2`) works; missing key returns a clear validation message. Test mock server, test jobs and `.env` were cleaned up afterwards.
 
 ### How TradingAgents is installed here
 - The official npm package only ships Linux/macOS binaries, so the repo source (v1.0.3 tarball) was placed in `aries-web/tools/tradingagents/`, dependencies installed, and compiled with TypeScript (`npm run build` → `dist/cli/main.js`). It runs natively on Windows with `node dist/cli/main.js` — no WSL/Docker needed.
@@ -449,7 +444,7 @@ User sidebar now has an **ACCOUNT** section with the original account menu items
 - **Forgot password delivery:** if SMTP is configured and the user has an email, the code is emailed (`email_log` kind `password_reset`); otherwise (demo without SMTP) the code is shown on-screen with delivery `onsite` so the flow remains fully usable. Codes are stored hashed, single-use, expire in 15 minutes, max 5 wrong attempts, and a successful reset signs out all sessions.
 
 ### Security upgrade (for selling)
-- **Hashed passwords (no plain text)** — all 19 existing users were migrated in-place to salted **PBKDF2-HMAC-SHA256** (`pbkdf2_sha256$120000$<salt>$<hash>`, 16-byte random salt, constant-time compare). Every password write path now hashes: login upgrade, register, client create/update (admin & SuperAdmin), subadmin create, SuperAdmin admin create/update, reset-password, change-password. Legacy plain-text rows would be verified once and upgraded. Verified DB: 19/19 hashed, demo logins (`admin/admin123`, `user/user123`, `superadmin/super123`, etc.) still work; old password fails after change/reset and new one works.
+- **Hashed passwords (no plain text)** — all 19 existing users were migrated in-place to salted **PBKDF2-HMAC-SHA256** (`pbkdf2_sha256$120000$<salt>$<hash>`, 16-byte random salt, constant-time compare). Every password write path now hashes: login upgrade, register, client create/update (admin & SuperAdmin), subadmin create, SuperAdmin admin create/update, reset-password, change-password. Legacy plain-text rows would be verified once and upgraded. Verified DB: 19/19 hashed, demo logins still work after migration; old password fails after change/reset and new one works.
 - **Session expiry** — `sessions` table gained `expires_at`, `last_seen`, `ip`. Login creates a single active session with **24h sliding TTL** (`session_ttl_hours` setting, refreshed on each authenticated request, `last_seen` updated) plus **7-day absolute cap**; expired/invalid tokens are deleted and return `401 Session expired — please sign in again.` Verified by forcing a session's `expires_at` into the past → `verify_session` returned `401 Session expired` and the row was removed; `session_expires_at` is returned on login and shown on My Profile.
 - **Rate limiting** — in-memory sliding-window limiter (thread-safe):
   - **Login**: max **5 failed attempts / 15 min** per IP+username (settings `login_max_attempts`, `login_lockout_seconds`), remaining-attempt messages, then **HTTP 429** `Too many failed login attempts. Try again in N seconds.`; successful login resets the bucket. Verified 6th bad attempt returns 429.
@@ -459,7 +454,7 @@ User sidebar now has an **ACCOUNT** section with the original account menu items
 - **Verified browser/API:** profile view/edit, wrong-current-password error + strength meter, login-page Forgot Password modal (code shown on-site, reset, login with new password), public `#/forgot-password` page, all 10 account pages rendered, user deposit request → SuperAdmin All Amount Details review card → Rejected with note (previous API test approved a ₹500 deposit and funded wallet from ₹1,000 → ₹1,500; over-balance withdrawal rejected), Copy Trading subscribe → Pause → Stop (`Now copying @anita_j` → `Copy trading stopped`), Master Account enable/disable, session expiry 401, login rate-limit 429. Test users/bots/requests/logs were cleaned afterwards; password hashes for the 19 real users remain.
 
 
-## SuperAdmin Panel (`superadmin` / `super123`) — item 6
+## SuperAdmin Panel — item 6
 
 A new **SuperAdmin** role sits above Admin & SubAdmin for reseller/multi-admin operations. Login page has a SuperAdmin demo chip; sidebar is a dedicated SuperAdmin console (`#/superadmin/dashboard`):
 

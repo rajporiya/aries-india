@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { Bot, CreditCard, History, LayoutGrid, LifeBuoy, RefreshCw, Users, type LucideIcon } from 'lucide-react'
+import { Bot, CreditCard, LayoutGrid, LifeBuoy, RefreshCw, Users, type LucideIcon } from 'lucide-react'
 import { api } from '@/lib/api'
 import { cn, fmtMoney, pnlCls, shortDT } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth'
@@ -10,11 +10,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table'
 
-const TRADE_HISTORY_PATH: string = '/subadmin/trade-history'
-
 const QUICK_ACTIONS: Array<{ to: string; label: string; icon: LucideIcon }> = [
   { to: '/subadmin/allclient', label: 'Clients', icon: Users },
-  { to: TRADE_HISTORY_PATH, label: 'Trade History', icon: History },
   { to: '/subadmin/groups', label: 'Strategy Bot (View)', icon: Bot },
   { to: '/subadmin/pannel', label: 'Panel Track', icon: LayoutGrid },
   { to: '/subadmin/AllPlan', label: 'All Plan', icon: CreditCard },
@@ -90,9 +87,6 @@ export function SubadminDashboardPage() {
         <div className="min-w-0 rounded-[14px] border border-line bg-card px-[18px] py-4 shadow-card">
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2.5 text-sm font-extrabold text-ink">
             Recent Client Trades
-            <Link to={TRADE_HISTORY_PATH} className="text-[11.5px] font-bold text-cyan hover:underline">
-              View all →
-            </Link>
           </div>
           <div className="overflow-auto">
             <Table className="min-w-[480px]">

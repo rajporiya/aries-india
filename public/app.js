@@ -569,44 +569,11 @@ function renderLogin() {
 }
 function fillLogin(u, p) { $('#li-user').value = u; $('#li-pass').value = p; }
 
-let _clientIpPromise = null;
-function clientIpLookup() {
-  try {
-    const c = sessionStorage.getItem('ap_client_ip');
-    if (c && /^[0-9a-fA-F:.]+$/.test(c) && (c.indexOf('.') >= 0 || c.indexOf(':') >= 0)) return Promise.resolve(c);
-  } catch (e) { /* ignore */ }
-  if (_clientIpPromise) return _clientIpPromise;
-  const sources = [
-    ['https://api.ipify.org?format=json', (d) => d && d.ip],
-    ['https://api64.ipify.org?format=json', (d) => d && d.ip],
-    ['https://ipapi.co/json/', (d) => d && d.ip],
-  ];
-  _clientIpPromise = (async () => {
-    for (const src of sources) {
-      try {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 2500);
-        const res = await fetch(src[0], { signal: ctrl.signal, headers: { Accept: 'application/json' }, cache: 'no-store' });
-        clearTimeout(t);
-        if (!res.ok) continue;
-        const ip = String(src[1](await res.json()) || '').trim();
-        if (ip && /^[0-9a-fA-F:.]+$/.test(ip) && (ip.indexOf('.') >= 0 || ip.indexOf(':') >= 0)) {
-          try { sessionStorage.setItem('ap_client_ip', ip); } catch (e) { /* ignore */ }
-          return ip;
-        }
-      } catch (e) { /* try next provider */ }
-    }
-    return '';
-  })().finally(() => { _clientIpPromise = null; });
-  return _clientIpPromise;
-}
-
 async function doLogin(e) {
   e.preventDefault();
   const errEl = $('#login-error'); errEl.classList.add('hidden');
   const btn = $('#li-btn'); btn.disabled = true; btn.textContent = 'Signing in...';
-  const ip = await clientIpLookup().catch(() => '');
-  const d = await api('/login', 'POST', { Username: $('#li-user').value.trim(), ip, password: $('#li-pass').value });
+  const d = await api('/login', 'POST', { Username: $('#li-user').value.trim(), password: $('#li-pass').value });
   btn.disabled = false; btn.textContent = 'Sign In';
   if (d && (d.Status || d.status)) {
     PAGE_tradeReset();
@@ -815,7 +782,7 @@ async function openClientModal(id) {
       ${field('Full Name', inp('name', cl ? cl.name : '', 'text', 'placeholder="Client name"'))}
       ${field('Email', inp('email', cl ? cl.email : '', 'email', 'placeholder="client@email.com"'))}
       ${field('Phone', inp('phone', cl ? cl.phone : '', 'text', 'placeholder="98XXXXXXXX"'))}
-      ${field('Password', inp('password', '', 'text', cl ? 'placeholder="Leave blank to keep same"' : 'placeholder="default: client123"'))}
+      ${field('Password', inp('password', '', 'text', cl ? 'placeholder="Leave blank to keep same"' : 'placeholder="Leave blank to auto-generate"'))}
       <div class="form-section-title">Plan &amp; account</div>
       ${field('Plan', sel('plan_id', planOpts, cl ? cl.plan_id : 1))}
       ${field('Account Type', sel('account_type', [['live', 'Live Account'], ['demo', 'Free Demo Account'], ['trial3', 'Three Days Live Account']], cl ? cl.account_type : 'live'))}
@@ -1010,7 +977,7 @@ function openSubadminModal() {
       ${field('Full Name', inp('name', '', 'text', 'placeholder="Name"'))}
       ${field('Email', inp('email', '', 'email'))}
       ${field('Phone', inp('phone', '', 'text'))}
-      ${field('Password', inp('password', '', 'text', 'placeholder="default: subadmin123"'))}
+      ${field('Password', inp('password', '', 'text', 'placeholder="Leave blank to auto-generate"'))}
     </form>`,
     footer: `<button class="btn btn-outline btn-sm" onclick="closeModal()">Cancel</button><button class="btn btn-teal btn-sm" onclick="saveSubadmin()">Create Subadmin</button>`,
   });
@@ -4279,8 +4246,7 @@ async function doSignup(e) {
   const errEl = $('#signup-error'); errEl.classList.add('hidden');
   const btn = $('#su-btn'); btn.disabled = true; btn.textContent = 'Creating account...';
   const payload = { name: ($('#su-name').value || '').trim(), username: ($('#su-user').value || '').trim(), password: $('#su-pass').value,
-    email: ($('#su-email').value || '').trim(), phone: ($('#su-phone').value || '').trim(), plan_id: Number(($('#su-plan').value) || 0),
-    ip: await clientIpLookup().catch(() => '') };
+    email: ($('#su-email').value || '').trim(), phone: ($('#su-phone').value || '').trim(), plan_id: Number(($('#su-plan').value) || 0) };
   const d = await api('/register', 'POST', payload);
   btn.disabled = false; btn.textContent = 'Create Account & Continue';
   if (d && d.Status) {
@@ -5783,13 +5749,13 @@ function repPaint() {
   } else if (tab === 'logs') {
     const d = r.logs || {}; const rows = d.Data || [];
     body = `<div class="card mb-16"><div class="flex wrap gap-8 items-center">
-        <div class="sb-search" style="flex:1;min-width:200px"><span class="ico">🔍</span><input id="rep-log-q" placeholder="Search user, role, action, IP..." value="${escAttr(r.q || '')}" oninput="PAGE.rep.q=this.value; clearTimeout(PAGE.rep._t); PAGE.rep._t=setTimeout(repReloadLogs, 350)"></div>
+        <div class="sb-search" style="flex:1;min-width:200px"><span class="ico">🔍</span><input id="rep-log-q" placeholder="Search user, role, action..." value="${escAttr(r.q || '')}" oninput="PAGE.rep.q=this.value; clearTimeout(PAGE.rep._t); PAGE.rep._t=setTimeout(repReloadLogs, 350)"></div>
         <select id="rep-log-role" style="width:auto" onchange="PAGE.rep.role=this.value; repReloadLogs()"><option value="">All roles</option>${(d.roles || []).map((x) => `<option value="${escAttr(x)}" ${r.role === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
         <button class="btn btn-outline btn-sm" onclick="repReloadLogs()">⟳ Refresh</button>
       </div></div>
       <div class="card" style="padding:0;overflow:hidden"><div class="flex items-center justify-between wrap gap-8" style="padding:12px 16px;border-bottom:1px solid var(--line)"><b style="font-size:12.5px">User Logs</b><span class="flex gap-8 items-center"><span class="small muted">${rows.length} entries</span><button class="btn btn-outline btn-xs" onclick="repExport('logs','csv')">CSV</button><button class="btn btn-outline btn-xs" onclick="repExport('logs','pdf')">PDF</button></span></div>
-      <div style="overflow:auto;max-height:640px"><table class="tbl"><thead><tr><th>#</th><th>TIME</th><th>USER</th><th>ROLE</th><th>ACTION</th><th>IP</th></tr></thead><tbody>
-        ${rows.map((l, i) => `<tr><td class="muted">${i + 1}</td><td class="nowrap small">${esc(shortDT(l.created_at))}</td><td><b>${esc(l.user)}</b></td><td><span class="badge badge-gray">${esc(l.role)}</span></td><td>${esc(l.action)}</td><td class="nowrap small">${esc(l.ip || '—')}</td></tr>`).join('') || '<tr><td colspan="6"><div class="empty"><div class="t">No log entries match</div></div></td></tr>'}
+      <div style="overflow:auto;max-height:640px"><table class="tbl"><thead><tr><th>#</th><th>TIME</th><th>USER</th><th>ROLE</th><th>ACTION</th></tr></thead><tbody>
+        ${rows.map((l, i) => `<tr><td class="muted">${i + 1}</td><td class="nowrap small">${esc(shortDT(l.created_at))}</td><td><b>${esc(l.user)}</b></td><td><span class="badge badge-gray">${esc(l.role)}</span></td><td>${esc(l.action)}</td></tr>`).join('') || '<tr><td colspan="5"><div class="empty"><div class="t">No log entries match</div></div></td></tr>'}
       </tbody></table></div></div>`;
   } else if (tab === 'service') {
     const d = r.service || {}; const s = d.summary || {}; const rows = d.Data || [];
@@ -5820,11 +5786,11 @@ function repPaint() {
     ${tabs}${body}`;
   renderShell('#/admin/reports', html);
 }
-async function repReloadLogs() { if (!PAGE.rep) return; PAGE.rep.logs = await api('/reports/user-logs?limit=400&q=' + encodeURIComponent(PAGE.rep.q || '') + '&role=' + encodeURIComponent(PAGE.rep.role || '')); if (PAGE.rep.tab === 'logs') { const d = PAGE.rep.logs || {}; const rows = d.Data || []; const tb = document.querySelector('#page table tbody'); const cnt = document.querySelector('#page .card-title .small.muted'); if (tb) tb.innerHTML = rows.map((l, i) => `<tr><td class="muted">${i + 1}</td><td class="nowrap small">${esc(shortDT(l.created_at))}</td><td><b>${esc(l.user)}</b></td><td><span class="badge badge-gray">${esc(l.role)}</span></td><td>${esc(l.action)}</td><td class="nowrap small">${esc(l.ip || '—')}</td></tr>`).join('') || '<tr><td colspan="6"><div class="empty"><div class="t">No log entries match</div></div></td></tr>'; } }
+async function repReloadLogs() { if (!PAGE.rep) return; PAGE.rep.logs = await api('/reports/user-logs?limit=400&q=' + encodeURIComponent(PAGE.rep.q || '') + '&role=' + encodeURIComponent(PAGE.rep.role || '')); if (PAGE.rep.tab === 'logs') { const d = PAGE.rep.logs || {}; const rows = d.Data || []; const tb = document.querySelector('#page table tbody'); const cnt = document.querySelector('#page .card-title .small.muted'); if (tb) tb.innerHTML = rows.map((l, i) => `<tr><td class="muted">${i + 1}</td><td class="nowrap small">${esc(shortDT(l.created_at))}</td><td><b>${esc(l.user)}</b></td><td><span class="badge badge-gray">${esc(l.role)}</span></td><td>${esc(l.action)}</td></tr>`).join('') || '<tr><td colspan="5"><div class="empty"><div class="t">No log entries match</div></div></td></tr>'; } }
 function repExport(tab, fmt) {
   const r = PAGE.rep || {}; let title = 'Report', cols = [], rows = [];
   if (tab === 'activity' && r.activity) { title = 'Client Activity Report'; cols = ['Client', 'Name', 'Plan', 'Status', 'Trades', 'Trades 7d', 'PnL', 'Orders', 'Open Positions', 'Logins', 'Last Login', 'Last Activity']; rows = (r.activity.Data || []).map((x) => ['@' + x.username, x.name, x.plan, x.status, x.trades, x.trades_7d, x.pnl, x.orders, x.open_positions, x.login_count, x.last_login, x.last_activity]); }
-  else if (tab === 'logs' && r.logs) { title = 'User Logs'; cols = ['#', 'Time', 'User', 'Role', 'Action', 'IP']; rows = (r.logs.Data || []).map((l, i) => [i + 1, l.created_at, l.user, l.role, l.action, l.ip || '']); }
+  else if (tab === 'logs' && r.logs) { title = 'User Logs'; cols = ['#', 'Time', 'User', 'Role', 'Action']; rows = (r.logs.Data || []).map((l, i) => [i + 1, l.created_at, l.user, l.role, l.action]); }
   else if (tab === 'service' && r.service) { title = 'Service Reports'; cols = ['Client', 'Name', 'Plan', 'Account Type', 'Service End', 'Days Left', 'Status', 'MRR', 'Subadmin', 'Panel', 'Email']; rows = (r.service.Data || []).map((x) => ['@' + x.username, x.name, x.plan, x.account_type, x.service_end, x.days_left, x.status, x.mrr, x.subadmin, x.panel_status, x.email]); }
   exportGenericTable(title, cols, rows, fmt);
 }

@@ -87,6 +87,67 @@ def _discover() -> dict:
 
 STRATEGIES: dict = _discover()
 
+
+# ---------------------------------------------------------------------------
+# New improved "Pro" strategy variants — applied as NEW strategies only.
+# Original strategies stay completely unchanged. Each Pro variant uses:
+#   - a higher profit exit target (1.5x) so profitable trades run further
+#   - a tighter protective stop (0.7x) to limit losses
+# (The execution worker additionally applies momentum-confirmed entries and
+#  breakeven / trailing-stop profit locking for Pro strategies.)
+# ---------------------------------------------------------------------------
+from dataclasses import replace as _dc_replace  # noqa: E402
+
+
+def _build_pro_variants(registry: dict) -> dict:
+    out = {}
+    for base_name, base_cls in list(registry.items()):
+        if base_name.endswith(" Pro"):
+            continue
+        pro_name = base_name + " Pro"
+        if pro_name in registry:
+            continue
+
+        class _ProStrategy(base_cls):
+            NAME = pro_name
+            DESCRIPTION = ("Pro variant of " + base_name +
+                           " — improved entry/exit points for higher profit potential.")
+            _BASE_STRATEGY = base_name
+            _IS_PRO = True
+
+            def __init__(self, config=None, **overrides):
+                if config is None:
+                    config = self.ConfigClass()
+                try:
+                    tuned = {}
+                    if hasattr(config, "target"):
+                        t = float(getattr(config, "target") or 0)
+                        if t > 0:
+                            tuned["target"] = round(t * 1.5, 4)
+                    if hasattr(config, "sl"):
+                        slv = float(getattr(config, "sl") or 0)
+                        if slv > 0:
+                            tuned["sl"] = round(slv * 0.7, 4)
+                    if tuned:
+                        config = _dc_replace(config, **tuned)
+                except Exception:
+                    pass
+                super().__init__(config=config, **overrides)
+
+        _ProStrategy.__name__ = base_cls.__name__.replace("Strategy", "ProStrategy")
+        if _ProStrategy.__name__ == base_cls.__name__:
+            _ProStrategy.__name__ = base_cls.__name__ + "Pro"
+        _ProStrategy.__qualname__ = _ProStrategy.__name__
+        out[pro_name] = _ProStrategy
+    return out
+
+
+try:
+    for _pn, _pc in _build_pro_variants(dict(STRATEGIES)).items():
+        STRATEGIES[_pn] = _pc
+except Exception:
+    pass
+
 # convenience: ChartingSignal dataclass from strategies/ChartingPlatform.py
 _chart_mod = sys.modules.get("strategy_engine._loaded.ChartingPlatform")
 ChartingSignal = getattr(_chart_mod, "ChartingSignal", None)
