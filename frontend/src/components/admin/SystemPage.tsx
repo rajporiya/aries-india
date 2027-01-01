@@ -51,6 +51,7 @@ const BANNER_WARN =
 export function SystemPage() {
   const [data, setData] = useState<Row | null>(null)
   const [logs, setLogs] = useState<Row[]>([])
+  const [resets, setResets] = useState<Row[]>([])
   const [form, setForm] = useState<SysForm | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -63,6 +64,7 @@ export function SystemPage() {
       const s = d.Data || {}
       setData(s)
       setLogs(d.email_log || [])
+      setResets(Array.isArray(d.password_resets) ? d.password_resets : [])
       setForm(formFromData(s))
     } else if (d && d.message) {
       toast(d.message, 'error')
@@ -113,6 +115,7 @@ export function SystemPage() {
     if (g && g.Status) {
       setData(g.Data || {})
       setLogs(g.email_log || [])
+      setResets(Array.isArray(g.password_resets) ? g.password_resets : [])
     }
   }
 
@@ -316,6 +319,51 @@ export function SystemPage() {
             <br />• Client login/action history is in <b className="text-ink2">Reports &amp; Logs → User Logs</b>.
           </div>
         </div>
+      </div>
+
+      <div className="mb-4 overflow-hidden rounded-[14px] border border-line bg-card shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-line px-4 py-3">
+          <b className="text-[12.5px] font-extrabold text-ink">Pending Password Reset Codes (Manual Delivery)</b>
+          <span className="text-[11.5px] text-muted">{resets.length} active request{resets.length === 1 ? '' : 's'}</span>
+        </div>
+        {resets.length ? (
+          <div className="overflow-auto">
+            <Table>
+              <THead>
+                <TR className="hover:bg-transparent">
+                  <TH>USERNAME</TH>
+                  <TH>ROLE</TH>
+                  <TH>RESET CODE</TH>
+                  <TH>CREATED</TH>
+                  <TH>EXPIRES</TH>
+                  <TH>ATTEMPTS</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {resets.map((r) => (
+                  <TR key={r.id}>
+                    <TD className="font-bold text-ink">@{r.username}</TD>
+                    <TD><Badge variant="gray">{r.role}</Badge></TD>
+                    <TD>
+                      <span className="rounded-md border border-teal/25 bg-teal/10 px-2.5 py-1 font-mono text-[14px] font-extrabold tracking-[.18em] text-teal-d">
+                        {r.code}
+                      </span>
+                    </TD>
+                    <TD className="whitespace-nowrap text-[11.5px]">{shortDT(r.created_at)}</TD>
+                    <TD className="whitespace-nowrap text-[11.5px]">{shortDT(r.expires_at)}</TD>
+                    <TD>{r.attempts}</TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </div>
+        ) : (
+          <EmptyState
+            icon={<Inbox />}
+            title="No pending password-reset codes"
+            sub="When SMTP is unavailable, active one-time reset codes for clients appear here for the administrator to share securely."
+          />
+        )}
       </div>
 
       <div className="overflow-hidden rounded-[14px] border border-line bg-card shadow-card">

@@ -284,6 +284,12 @@ interface AppliedParams {
   user: string
 }
 
+interface ClientLotSetting {
+  username: string
+  name?: string
+  lot: number
+}
+
 interface ThFacets {
   tags: string[]
   lots: (string | number)[]
@@ -356,6 +362,48 @@ function filterRows(raw: any[], f: ThFilters, sortKey: string | null, sortDir: s
   return rows
 }
 
+interface TradeViewQuery {
+  segment: string
+  tag: string
+  lot: string
+  source: string
+  index: string
+  mode: string
+  sortKey: string | null
+  sortDir: string
+  page: number
+  pageSize: number
+}
+
+function buildTradeQuery(
+  params: AppliedParams,
+  view: TradeViewQuery,
+  commodityOnly: boolean,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    MainStrategy: 'All',
+    Username: 'AllUser',
+    From_date: String(params.from || '').replace(/-/g, '.'),
+    To_date: String(params.to || '').replace(/-/g, '.'),
+    CommodityOnly: commodityOnly ? 1 : 0,
+    ExcludeCommodity: commodityOnly ? 0 : 1,
+    page: view.page,
+    page_size: view.pageSize,
+  }
+  if (view.segment && view.segment !== 'ALL') body.Segment = view.segment
+  if (view.tag && view.tag !== 'All') body.StrategyTag = view.tag
+  if (view.lot && view.lot !== 'All') body.Lot = view.lot
+  if (view.source && view.source !== 'All') body.DataSource = view.source
+  if (view.index && view.index !== 'All') body.Index = view.index
+  if (view.mode && view.mode !== 'All') body.TradeMode = view.mode
+  if (view.sortKey && view.sortDir) {
+    body.sort = view.sortKey
+    body.dir = view.sortDir
+  }
+  return { ...body, ...extra }
+}
+
 function pageWindow(page: number, pages: number): number[] {
   let lo = Math.max(1, page - 2)
   let hi = Math.min(pages, page + 2)
@@ -380,6 +428,14 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
 
   const [raw, setRaw] = useState<any[]>([])
   const [facets, setFacets] = useState<ThFacets>(EMPTY_FACETS)
+  const [lotSettings, setLotSettings] = useState<ClientLotSetting[]>([])
+  const [pooledLot, setPooledLot] = useState<number | null>(null)
+  const [viewerLot, setViewerLot] = useState(1)
+  const [stats, setStats] = useState({
+    total: 0, pnl: 0, livePnl: 0, wins: 0, losses: 0, best: 0, worst: 0, lotsSum: 0, liveN: 0, mockN: 0,
+  })
+  const [segCounts, setSegCounts] = useState<Record<string, number>>({ ALL: 0 })
+  const [serverTotalPages, setServerTotalPages] = useState(1)
   const [loaded, setLoaded] = useState(false)
 
   const [segment, setSegment] = useState('ALL')
@@ -404,8 +460,14 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
 
   const busyRef = useRef(false)
   const rawRef = useRef<any[]>([])
+  const totalRef = useRef(0)
   const appliedRef = useRef(applied)
   appliedRef.current = applied
+  const viewRef = useRef<TradeViewQuery>({
+    segment: 'ALL', tag: 'All', lot: 'All', source: 'All', index: 'All', mode: 'All',
+    sortKey: null, sortDir: '', page: 1, pageSize: 100,
+  })
+  viewRef.current = { segment, tag, lot, source, index, mode, sortKey, sortDir, page, pageSize }
   const tableRef = useRef<HTMLDivElement | null>(null)
 
   const loadData = useCallback(
@@ -413,22 +475,26 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
       if (busyRef.current) return { ok: false, rows: [] }
       busyRef.current = true
       try {
-        const d = await api<any>('/Tradehistory', 'POST', {
-          MainStrategy: 'All',
-          Username: 'AllUser',
-          From_date: String(params.from || '').replace(/-/g, '.'),
-          To_date: String(params.to || '').replace(/-/g, '.'),
-          CommodityOnly: commodityOnly ? 1 : 0,
-          ExcludeCommodity: commodityOnly ? 0 : 1,
-        })
+        const view = viewRef.current
+        const body = buildTradeQuery(params, view, commodityOnly)
+        const d = await api<any>('/Tradehistory', 'POST', body)
         if (!d || !d.Status) {
           if (!opts.silent) toast((d && d.message) || 'Failed to load trade history', 'error')
           return { ok: false, rows: [] }
         }
-        const rows = d.data || []
+        const rows = Array.isArray(d.data) ? d.data : []
         rawRef.current = rows
+        totalRef.current = Number(d.total ?? rows.length) || 0
         setRaw(rows)
         setFacets((prev) => d.facets || prev)
+        setStats((prev) => ({ ...prev, ...(d.summary || {}) }))
+        setSegCounts(d.segment_counts || { ALL: Number(d.total ?? rows.length) || 0 })
+        setServerTotalPages(Math.max(1, Number(d.total_pages || 1)))
+        const responsePage = Number(d.page || view.page)
+        if (responsePage !== view.page) setPage(responsePage)
+        setLotSettings(Array.isArray(d.client_lots) ? d.client_lots : [])
+        setPooledLot(d.client_lot === null || d.client_lot === undefined ? null : Number(d.client_lot))
+        setViewerLot(Math.max(1, Math.round(Number(d.viewer_lot || 1))))
         setLiveStamp(new Date().toLocaleTimeString('en-IN', { hour12: false }))
         return { ok: true, rows }
       } finally {
@@ -436,29 +502,31 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
         if (!opts.silent) setLoaded(true)
       }
     },
-    [role, commodityOnly],
+    [commodityOnly],
   )
 
   const loadDataRef = useRef(loadData)
   loadDataRef.current = loadData
 
-  // Initial load: all trade data and the 6s live refresh.
+  // Reload server-side page whenever filters, sorting, page, size or date change.
+  const queryKey = [
+    applied.from, applied.to, commodityOnly, segment, tag, lot, source, index, mode,
+    sortKey || '', sortDir, page, pageSize,
+  ].join('|')
   useEffect(() => {
-    let timer: number | undefined
-
     loadDataRef.current(appliedRef.current, { silent: false })
+  }, [queryKey])
 
-    timer = window.setInterval(() => {
+  // 15s silent refresh of the current page only.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
       if (!localStorage.getItem('ap_token')) return
       if (modalIsOpen()) return
-      if ((rawRef.current || []).length > 2500) return
+      if (totalRef.current > 2500) return
       loadDataRef.current(appliedRef.current, { silent: true })
-    }, 6000)
-
-    return () => {
-      if (timer !== undefined) window.clearInterval(timer)
-    }
-  }, [commodityOnly])
+    }, 15000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   // Facet defaults: clear a selection that no longer exists in the fresh facet list.
   useEffect(() => {
@@ -479,58 +547,27 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
     return ordered
   }, [facets])
 
-  const filters: ThFilters = useMemo(
-    () => ({ segment, tag, lot, source, index, mode }),
-    [segment, tag, lot, source, index, mode],
-  )
-
-  const segCounts = useMemo(() => {
-    const rows = filterRows(raw, { ...filters, segment: 'ALL' }, null, '')
-    const c: Record<string, number> = { ALL: rows.length }
-    pageSegs.forEach((s) => {
-      c[s] = 0
-    })
-    rows.forEach((r) => {
-      c[r.Segment] = (c[r.Segment] || 0) + 1
-    })
-    return c
-  }, [raw, filters])
-
-  const filteredRows = useMemo(() => filterRows(raw, filters, sortKey, sortDir), [raw, filters, sortKey, sortDir])
-
-  const stats = useMemo(() => {
-    const total = filteredRows.length
-    let pnl = 0
-    let livePnl = 0
-    let wins = 0
-    let losses = 0
-    let lotsSum = 0
-    let liveN = 0
-    let best = total ? -Infinity : 0
-    let worst = total ? Infinity : 0
-    for (const r of filteredRows) {
-      const p = Number(r.PnL || 0)
-      pnl += p
-      livePnl += Number(r.LivePnL || 0)
-      lotsSum += lotsCountOf(r)
-      if (p > 0) wins++
-      if (p < 0) losses++
-      if (p > best) best = p
-      if (p < worst) worst = p
-      if (r.TradeMode === 'Live') liveN++
-    }
-    return { total, pnl, livePnl, wins, losses, best, worst, lotsSum, liveN, mockN: total - liveN }
-  }, [filteredRows])
-
-  const totalPages = Math.max(1, Math.ceil(stats.total / Math.max(20, pageSize)))
+  const totalPages = Math.max(1, serverTotalPages)
   const safePage = Math.max(1, Math.min(totalPages, page))
-  const pageRows = filteredRows.slice((safePage - 1) * pageSize, safePage * pageSize)
-
-  useEffect(() => {
-    if (page !== safePage) setPage(safePage)
-  }, [page, safePage])
+  const pageRows = raw
 
   const visibleCols = useMemo(() => TH_COLS.filter((c) => !c.roles || c.roles.includes(role)), [role])
+
+  const lotBadges = useMemo(() => {
+    if (role === 'user') {
+      return [{ key: 'self', label: `Lot: ${lotSettings[0]?.lot ?? viewerLot}`, sub: 'Your setting' }]
+    }
+    if (!lotSettings.length) {
+      return [{ key: 'viewer', label: `Lot: ${viewerLot}`, sub: 'Admin setting' }]
+    }
+    if (pooledLot !== null) {
+      return [{ key: 'all', label: `Lot: ${pooledLot}`, sub: 'All clients' }]
+    }
+    return [
+      { key: 'mixed', label: 'Lot: Mixed', sub: 'Per client' },
+      ...lotSettings.map((x) => ({ key: x.username, label: `${x.username}: Lot ${x.lot}`, sub: '' })),
+    ]
+  }, [role, lotSettings, pooledLot, viewerLot])
 
   const filterInfo = useMemo(() => {
     const bits = [`${stats.total} trade${stats.total === 1 ? '' : 's'}`]
@@ -554,7 +591,7 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
     return bits
   }, [segment, tag, lot, source, index, mode])
 
-  async function handleGenerate() {
+  function handleGenerate() {
     const next: AppliedParams = {
       from: fromInput || applied.from,
       to: toInput || applied.to,
@@ -564,14 +601,10 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
     setToInput(next.to)
     setApplied(next)
     setPage(1)
-    const res = await loadData(next, { silent: false })
-    if (res.ok) {
-      const count = filterRows(res.rows, filters, sortKey, sortDir).length
-      toast(`${count} trade${count === 1 ? '' : 's'} loaded`, 'success')
-    }
+    toast('Trade history filters applied', 'success')
   }
 
-  async function handleReset() {
+  function handleReset() {
     const def: AppliedParams = { from: DEFAULT_FROM, to: today, user: 'AllUser' }
     setSegment('ALL')
     setTag('All')
@@ -585,11 +618,6 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
     setSortDir('')
     setPage(1)
     setApplied(def)
-    const res = await loadData(def, { silent: false })
-    if (res.ok) {
-      const count = filterRows(res.rows, { segment: 'ALL', tag: 'All', lot: 'All', source: 'All', index: 'All', mode: 'All' }, null, '').length
-      toast(`${count} trade${count === 1 ? '' : 's'} loaded`, 'success')
-    }
   }
 
   function handleExitTrade(r: any) {
@@ -662,8 +690,28 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
     return body
   }
 
-  function handleExportCsv() {
-    const rows = filteredRows
+  async function fetchViewRows(pageOverride: number, pageSizeOverride: number): Promise<Record<string, any>[]> {
+    const d = await api<any>(
+      '/Tradehistory',
+      'POST',
+      buildTradeQuery(applied, {
+        segment, tag, lot, source, index, mode, sortKey, sortDir,
+        page: pageOverride, pageSize: pageSizeOverride,
+      }, commodityOnly),
+    )
+    if (!d || !d.Status) {
+      toast((d && d.message) || 'Failed to load trade history', 'error')
+      return []
+    }
+    return (Array.isArray(d.data) ? d.data : []) as Record<string, any>[]
+  }
+
+  async function handleExportCsv() {
+    if (!stats.total) {
+      toast('No trades match the current filters', 'warn')
+      return
+    }
+    const rows = await fetchViewRows(1, Math.max(1, Math.min(50000, stats.total)))
     if (!rows.length) {
       toast('No trades match the current filters', 'warn')
       return
@@ -671,7 +719,7 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
     const cols = ['S.No', ...visibleCols.map((c) => c.label)]
     const csv = [
       cols.map(csvEscape).join(','),
-      ...rows.map((r, i) => ['sno', ...visibleCols.map((c) => c.key)].map((k, idx) => (k === 'sno' ? i + 1 : tradeCell(r, k, i + 1))).map(csvEscape).join(',')),
+      ...rows.map((r: Record<string, any>, i: number) => ['sno', ...visibleCols.map((c) => c.key)].map((k, idx) => (k === 'sno' ? i + 1 : tradeCell(r, k, i + 1))).map(csvEscape).join(',')),
     ].join('\n')
     const segLabel = segment === 'ALL' ? 'All' : segment
     downloadTextFile(`${commodityOnly ? 'CommodityTradeHistory' : 'TradeHistory'}_${segLabel}_${applied.to}.csv`, csv, 'text/csv;charset=utf-8')
@@ -679,8 +727,7 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
   }
 
   async function handleExportFile(fmt: 'pdf' | 'xlsx') {
-    const rows = filteredRows
-    if (!rows.length) {
+    if (!stats.total) {
       toast('No trades match the current filters', 'warn')
       return
     }
@@ -689,22 +736,18 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
     await exportReportFile(body, `${commodityOnly ? 'CommodityTradeHistory' : 'TradeHistory'}_${segLabel}_${applied.to}.${fmt}`)
   }
 
-  function handleScreenshot() {
-    const rows = filteredRows
-    if (!rows.length) {
+  async function handleScreenshot() {
+    if (!stats.total) {
       toast('No trades match the current filters', 'warn')
       return
     }
-    const pnl = rows.reduce((a, r) => a + Number(r.PnL || 0), 0)
-    const lp = rows.reduce((a, r) => a + Number(r.LivePnL || 0), 0)
-    const wins = rows.filter((r) => Number(r.PnL) > 0).length
     const title = (commodityOnly ? 'Commodity Trade History — ' : 'Trade History — ') + (segment === 'ALL' ? (commodityOnly ? 'All MCX' : 'All Segments') : segment)
     const bits = [
       `${applied.from} → ${applied.to}`,
-      `${rows.length} trades`,
-      `Realised Rs ${fmtNum(pnl)}`,
-      `Live MTM Rs ${fmtNum(lp)}`,
-      `Win ${Math.round((wins / rows.length) * 100)}%`,
+      `${stats.total} trades`,
+      `Realised Rs ${fmtNum(stats.pnl)}`,
+      `Live MTM Rs ${fmtNum(stats.livePnl)}`,
+      `Win ${stats.total ? Math.round((stats.wins / stats.total) * 100) : 0}%`,
     ]
     if (tag !== 'All') bits.push('Tag ' + tag)
     if (lot !== 'All') bits.push('Lot ' + lot)
@@ -713,7 +756,9 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
     if (mode !== 'All') bits.push('Mode ' + mode)
     const cols = ['S.No', ...visibleCols.map((c) => c.label)]
     const lines = ['## P/L Overview', bits.join('   |   '), '', cols.join(' | '), '-'.repeat(126)]
-    rows.slice(0, 320).forEach((r, i) => {
+    const limit = Math.min(320, stats.total)
+    const rows = await fetchViewRows(1, limit)
+    rows.slice(0, limit).forEach((r: Record<string, any>, i: number) => {
       const row: unknown[] = [
         i + 1,
         ...visibleCols.map((c) => {
@@ -723,7 +768,7 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
       ]
       lines.push(row.join(' | '))
     })
-    if (rows.length > 320) lines.push(`... ${rows.length - 320} more rows — use PDF/Excel export for the complete list`)
+    if (stats.total > limit) lines.push(`... ${stats.total - limit} more rows — use PDF/Excel export for the complete list`)
     const segLabel = segment === 'ALL' ? 'All' : segment
     exportPng(title, bits.slice(0, 4).join(' · '), lines, `${commodityOnly ? 'CommodityTradeHistory' : 'TradeHistory'}_${segLabel}_${applied.to}.png`)
   }
@@ -806,6 +851,23 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
         sub={pageSub}
         actions={headerActions}
       />
+
+      {/* Same Lot setting label as the client panel, also showing what admin set per client. */}
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-[12px] border border-line bg-card px-3.5 py-2.5 shadow-card">
+        <span className="text-[10.5px] font-extrabold uppercase tracking-[.6px] text-muted">Client Lot Setting</span>
+        {lotBadges.map((b) => (
+          <span
+            key={b.key}
+            className="inline-flex items-center gap-1.5 rounded-full border border-blue/25 bg-blue/10 px-3 py-1.5 text-[11.5px] font-extrabold text-blue"
+          >
+            {b.label}
+            {b.sub && <span className="text-[10.5px] font-semibold opacity-75">· {b.sub}</span>}
+          </span>
+        ))}
+        <span className="ml-auto text-[11px] text-muted">
+          Applied to new engine trades · historical rows keep their executed quantity
+        </span>
+      </div>
 
       <div className="mb-3 rounded-[14px] border border-line bg-card px-3.5 py-3 shadow-card">
         <div className="grid grid-cols-2 items-end gap-2.5 md:grid-cols-4 xl:grid-cols-7">
@@ -902,7 +964,7 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
             <span className="text-[11.5px] text-muted">{filterInfo}</span>
           </div>
           <span className="text-[11.5px] text-muted">
-            Live Price column marks contracts to market · auto-refresh 6s ·{' '}
+            Live Price column marks contracts to market · auto-refresh 15s ·{' '}
             <b className="font-bold text-ink2">Live prices {liveStamp || '—'}</b>
           </span>
         </div>
@@ -1135,7 +1197,7 @@ export function TradeHistoryPage({ commodityOnly = false }: { commodityOnly?: bo
           </span>
           <span>
             Real contracts: NIFTY/BANKNIFTY/SENSEX/BANKEX options, futures, MCX &amp; cash · lots, source &amp; tag from trade book
-            {raw.length > 2500 ? ' · live auto-refresh paused for large result' : ''}
+            {stats.total > 2500 ? ' · live auto-refresh paused for large result' : ''}
           </span>
         </div>
       </div>

@@ -14,6 +14,7 @@ import { Route as SplatRouteImport } from './routes/$'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as AppBrokerAdviceRouteImport } from './routes/_app/broker-advice'
 import { Route as AppBrokerGuidesRouteImport } from './routes/_app/broker-guides'
 import { Route as AppAdminCouponRouteImport } from './routes/_app/admin/Coupon'
 import { Route as AppAdminOrderBookReconciliationRouteImport } from './routes/_app/admin/OrderBookReconciliation'
@@ -128,6 +129,11 @@ const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppBrokerAdviceRoute = AppBrokerAdviceRouteImport.update({
+  id: '/broker-advice',
+  path: '/broker-advice',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppBrokerGuidesRoute = AppBrokerGuidesRouteImport.update({
   id: '/broker-guides',
@@ -595,6 +601,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof SplatRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/broker-advice': typeof AppBrokerAdviceRoute
   '/broker-guides': typeof AppBrokerGuidesRoute
   '/admin/Coupon': typeof AppAdminCouponRoute
   '/admin/OrderBookReconciliation': typeof AppAdminOrderBookReconciliationRoute
@@ -691,6 +698,7 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/broker-advice': typeof AppBrokerAdviceRoute
   '/broker-guides': typeof AppBrokerGuidesRoute
   '/admin/Coupon': typeof AppAdminCouponRoute
   '/admin/OrderBookReconciliation': typeof AppAdminOrderBookReconciliationRoute
@@ -789,6 +797,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/_app/broker-advice': typeof AppBrokerAdviceRoute
   '/_app/broker-guides': typeof AppBrokerGuidesRoute
   '/_app/admin/Coupon': typeof AppAdminCouponRoute
   '/_app/admin/OrderBookReconciliation': typeof AppAdminOrderBookReconciliationRoute
@@ -887,6 +896,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/forgot-password'
     | '/login'
+    | '/broker-advice'
     | '/broker-guides'
     | '/admin/Coupon'
     | '/admin/OrderBookReconciliation'
@@ -983,6 +993,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/forgot-password'
     | '/login'
+    | '/broker-advice'
     | '/broker-guides'
     | '/admin/Coupon'
     | '/admin/OrderBookReconciliation'
@@ -1080,6 +1091,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/forgot-password'
     | '/login'
+    | '/_app/broker-advice'
     | '/_app/broker-guides'
     | '/_app/admin/Coupon'
     | '/_app/admin/OrderBookReconciliation'
@@ -1216,6 +1228,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/broker-advice': {
+      id: '/_app/broker-advice'
+      path: '/broker-advice'
+      fullPath: '/broker-advice'
+      preLoaderRoute: typeof AppBrokerAdviceRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/broker-guides': {
       id: '/_app/broker-guides'
@@ -1851,6 +1870,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppBrokerAdviceRoute: typeof AppBrokerAdviceRoute
   AppBrokerGuidesRoute: typeof AppBrokerGuidesRoute
   AppAdminCouponRoute: typeof AppAdminCouponRoute
   AppAdminOrderBookReconciliationRoute: typeof AppAdminOrderBookReconciliationRoute
@@ -1944,6 +1964,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppBrokerAdviceRoute: AppBrokerAdviceRoute,
   AppBrokerGuidesRoute: AppBrokerGuidesRoute,
   AppAdminCouponRoute: AppAdminCouponRoute,
   AppAdminOrderBookReconciliationRoute: AppAdminOrderBookReconciliationRoute,

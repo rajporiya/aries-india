@@ -258,13 +258,25 @@ CREATE TABLE IF NOT EXISTS orders (
 CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER, created_at TEXT, expires_at TEXT, last_seen TEXT, ip TEXT);
 CREATE TABLE IF NOT EXISTS password_resets (
     id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, code_hash TEXT, expires_at TEXT, used INTEGER DEFAULT 0,
-    attempts INTEGER DEFAULT 0, created_at TEXT, ip TEXT
+    attempts INTEGER DEFAULT 0, created_at TEXT, ip TEXT, code_enc TEXT DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS transaction_requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, request_type TEXT, amount REAL DEFAULT 0, note TEXT,
     status TEXT DEFAULT 'Pending', review_note TEXT, reviewed_by TEXT, created_at TEXT, updated_at TEXT
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS broker_advice_cache (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    payload TEXT NOT NULL,
+    fetched_at TEXT,
+    fetched_ts REAL DEFAULT 0,
+    source_url TEXT,
+    etag TEXT DEFAULT '',
+    fingerprint TEXT DEFAULT '',
+    data_updated_at TEXT DEFAULT '',
+    last_checked_at TEXT DEFAULT '',
+    revision INTEGER DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS wallet_transactions (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, username TEXT, amount REAL, note TEXT, created_at TEXT
 );
@@ -346,7 +358,9 @@ CREATE TABLE IF NOT EXISTS inc_candles (
 
 
 def _now(days_ago=0, hours_ago=0):
-    base = datetime(2026, 12, 17, 12, 0, 0) - timedelta(days=days_ago, hours=hours_ago)
+    # Real current IST time (used by audit logs and runtime activity records).
+    base = datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)
+    base = base - timedelta(days=days_ago, hours=hours_ago)
     return base.strftime("%Y-%m-%d %H:%M:%S")
 
 
@@ -359,6 +373,7 @@ DEFAULT_STRATEGY_TAGS = [
     "Priceactionscalping", "StockPulse", "TRENDINGSCALP", "TradeReactor", "StrikeZoneAI",
     "BNOPTIONHUNTER", "Thewheel", "ADIndex", "ABPHOENIX", "Alphasignal", "brahmashtra",
     "ARIESPLUS", "AREISMARVO", "ARIESFBO", "ARIESRETESTPRO", "Increnzo_Strategy",
+    "HNI OPTION", "MR100", "PREMIUM OPTION", "MR200",
 ]
 
 # Complete built-in strategy catalog shown on Admin -> Strategy Today even when no bot
@@ -387,7 +402,26 @@ STRATEGY_CATALOG = [
     ("Claude One Minute Tick", "Golden Strategy"), ("Claude Indicator", "Golden Strategy"),
     ("ChartingPlatform", "ChartingPlatform"), ("Cash", "ChartingPlatform"),
     ("Charting Signal", "ChartingPlatform"), ("Option Chain Signal", "ChartingPlatform"),
+    ("HNI OPTION", "Option Strategy"), ("MR100", "Option Strategy"),
+    ("PREMIUM OPTION", "Option Strategy"), ("MR200", "Option Strategy"),
 ]
+
+# Master Research product names observed on software.masterresearch.co.in.
+# They are grouped under the existing Option Strategy family so current UI tabs,
+# engine workers, client allotment, Strategy Today and Win Rate all support them.
+# Only product names/descriptions/symbol coverage are mirrored; the proprietary
+# upstream signal formula was not exposed and is not claimed to be cloned here.
+MASTER_RESEARCH_PRODUCTS = [
+    {"name": "HNI OPTION", "symbols": ["NIFTY", "BANKNIFTY"],
+     "description": "BANKNIFTY OPTION NIFTY OPTION"},
+    {"name": "MR100", "symbols": ["NIFTY", "BANKNIFTY"],
+     "description": "NIFTY BANKNIFTY"},
+    {"name": "PREMIUM OPTION", "symbols": ["NIFTY", "BANKNIFTY"],
+     "description": "NIFTY OPTION BANKNIFTY OPTION"},
+    {"name": "MR200", "symbols": ["NIFTY", "BANKNIFTY", "SENSEX"],
+     "description": "NIFTY BANKNIFTY SenSex"},
+]
+MASTER_RESEARCH_PRODUCT_VERSION = 1
 
 # New improved "Pro" strategy variants — applied as NEW strategies (old strategies stay
 # unchanged). Pro variants use momentum-confirmed entries, higher profit exit targets
@@ -702,7 +736,7 @@ def row_dict(r):
 def log_activity(user, role, action):
     conn = db()
     conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
-                 (user, role, action, datetime(2026, 12, 17, 12, 0, 0).strftime("%Y-%m-%d %H:%M:%S")))
+                 (user, role, action, _now(0)))
     conn.commit()
     conn.close()
 
@@ -2182,6 +2216,114 @@ def _sync_increnzo_scripts(conn):
             conn.execute("DELETE FROM client_scripts WHERE script_id=?", (s["id"],))
             conn.execute("DELETE FROM scripts WHERE id=?", (s["id"],))
     return keep_ids
+
+
+def _sync_master_research_products(conn):
+    """Idempotently add the four Master Research product names to an existing DB.
+
+    - Adds strategy tags used by filters/allotment.
+    - Adds one bot group per product under the existing Option Strategy family.
+    - Adds one active, Mock Trade NFO/BFO script per supported symbol.
+    - On the first versioned rollout, allots those scripts to existing active clients.
+    Existing scripts are never overwritten or re-enabled on later restarts, so an
+    admin's pause/edit decisions remain intact.
+    """
+    now_s = ist_now().strftime("%Y-%m-%d %H:%M:%S")
+    script_ids = []
+    for product in MASTER_RESEARCH_PRODUCTS:
+        name = product["name"]
+        if not conn.execute("SELECT 1 FROM strategy_tags WHERE lower(name)=lower(?)", (name,)).fetchone():
+            conn.execute("INSERT INTO strategy_tags (name, created_by, created_at) VALUES (?,?,?)",
+                         (name, "admin", now_s))
+
+        group = conn.execute("SELECT id FROM groups WHERE lower(group_name)=lower(?)", (name,)).fetchone()
+        group_message = product["description"] + " — Master Research product name; local paper-trading adaptation."
+        if group:
+            gid = group["id"]
+        else:
+            cur = conn.execute(
+                """INSERT INTO groups
+                   (group_name,strategy_type,fund_requirement,risk,time_origin,product_type,message,created_by,created_at)
+                   VALUES (?,?,?,?,?,?,?,?,?)""",
+                (name, "Option Strategy", "0", "10", "Weekly", "Intraday", group_message, "admin", now_s),
+            )
+            gid = cur.lastrowid
+
+        for symbol in product["symbols"]:
+            exists = conn.execute(
+                """SELECT id FROM scripts
+                   WHERE group_id=? AND strategy=? AND upper(symbol)=?""",
+                (gid, name, symbol.upper()),
+            ).fetchone()
+            if exists:
+                script_ids.append(exists["id"])
+                continue
+            exchange = "BFO" if symbol.upper() in ("SENSEX", "BANKEX") else "NFO"
+            cfg = {
+                "username": "admin",
+                "strategy": name,
+                "strategy_tag": name,
+                "symbol": symbol.upper(),
+                "exchange": exchange,
+                "instrument": "OPTIDX",
+                "instrument_type": "OPTIDX",
+                "trade_type": "BUY",
+                "ts_type": "Point",
+                "qty": 1,
+                "lot": TRADE_LOT_SIZES.get(symbol.upper(), 1),
+                "target": 20,
+                "sl": 10,
+                "trade_count": 1,
+                "max_profit": 0,
+                "max_loss": 0,
+                "momentum_threshold_points": 0.0,
+                "entry_time": "09:15:00",
+                "exit_time": "15:15:00",
+                "exit_day": "Intraday",
+                "trade_execution": "Mock Trade",
+                "working_days": list(WEEKDAYS),
+                "product_type": "Intraday",
+                "group": name,
+                "master_research_product": name,
+                "strategy_mode": "local_option_momentum",
+            }
+            cur = conn.execute(
+                """INSERT INTO scripts
+                   (group_id,main_strategy,strategy,symbol,exchange,config,trading,
+                    task_status,task_time,owner,created_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                (gid, "Option Strategy", name, symbol.upper(), exchange, json.dumps(cfg),
+                 1, "Running", now_s, name, now_s),
+            )
+            script_ids.append(cur.lastrowid)
+
+    version_row = conn.execute(
+        "SELECT value FROM settings WHERE key='master_research_products_version'"
+    ).fetchone()
+    try:
+        version = int(version_row["value"]) if version_row else 0
+    except Exception:
+        version = 0
+    if version < MASTER_RESEARCH_PRODUCT_VERSION and script_ids:
+        users = conn.execute(
+            "SELECT id FROM users WHERE role='user' AND (service_end IS NULL OR service_end>=?)",
+            (TODAY,),
+        ).fetchall()
+        for u in users:
+            for sid in script_ids:
+                if not conn.execute(
+                    "SELECT 1 FROM client_scripts WHERE user_id=? AND script_id=?",
+                    (u["id"], sid),
+                ).fetchone():
+                    conn.execute(
+                        "INSERT INTO client_scripts (user_id,script_id,active,allotted_at) VALUES (?,?,?,?)",
+                        (u["id"], sid, 1, now_s),
+                    )
+        conn.execute(
+            "INSERT OR REPLACE INTO settings (key,value) VALUES ('master_research_products_version',?)",
+            (str(MASTER_RESEARCH_PRODUCT_VERSION),),
+        )
+    return script_ids
 
 
 def _inc_service_lotsize(conn, service_name, fallback=1):
@@ -4150,10 +4292,13 @@ def _engine_instrument_price(family, symbol, cfg, entry_spot=None, entry_prem=No
         move = chg * 2.6
         noise = rnd.uniform(-0.005, 0.005) if rnd is not None else 0.0
         return round(max(1.0, base * (1 + move + noise)), 2), round(spot, 2)
+    # Non-option families trade the index futures contract: price it at futures value
+    # (spot + cost-of-carry basis) so Trade History / Positions show the contract price,
+    # while the returned spot stays the real index level for live marking.
     if live:
-        return round(spot, 2), round(spot, 2)
+        return round(max(1.0, _futures_price(symbol, spot)), 2), round(spot, 2)
     px = spot * (1 + (rnd.uniform(-0.0006, 0.0006) if rnd is not None else 0.0))
-    return round(max(1.0, px), 2), round(spot, 2)
+    return round(max(1.0, _futures_price(symbol, px)), 2), round(spot, 2)
 
 
 def _apply_strategy_cfg(scfg, cfg):
@@ -5099,6 +5244,56 @@ def _make_contract_symbol(underlying, dt_str, opt_type=None, strike=None, future
     return "%s%s%s%s" % (underlying, tag, "C" if str(opt_type).upper() == "CE" else "P", int(round(float(strike or 0))))
 
 
+# Cost-of-carry basis for index futures: F = S + S * rate * days_to_expiry / 365.
+# Index futures trade at a premium to spot (not the raw index), so Trade History /
+# Positions must price the futures contract, never the index itself.
+FUT_BASIS_RATE = 0.065
+INDEX_FUTURES = ("NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX", "BANKEX")
+
+
+def _futures_expiry_from_contract(contract):
+    """Parse the expiry date out of a futures contract tag, e.g. NIFTY05JAN27F -> 2027-01-05."""
+    m = re.search(r"(\d{2})([A-Z]{3})(\d{2})F$", str(contract or "").upper())
+    if not m:
+        return None
+    try:
+        return datetime.strptime("%s%s%s" % (m.group(1), m.group(2), m.group(3)), "%d%b%y").date()
+    except Exception:
+        return None
+
+
+def _futures_basis(underlying, spot, entry_dt=None, contract=None):
+    """Premium (points) of an index futures contract over spot for the remaining days to expiry."""
+    und = str(underlying or "").upper().split()[0]
+    try:
+        spot = float(spot or 0)
+    except Exception:
+        spot = 0.0
+    if und not in INDEX_FUTURES or spot <= 0:
+        return 0.0
+    try:
+        ref = datetime.strptime(str(entry_dt or TODAY)[:10], "%Y-%m-%d").date()
+    except Exception:
+        ref = datetime.strptime(TODAY, "%Y-%m-%d").date()
+    exp = _futures_expiry_from_contract(contract)
+    if exp is None:
+        try:
+            exp = datetime.strptime(_trade_expiry_tag(ref.strftime("%Y-%m-%d"), und), "%d%b%y").date()
+        except Exception:
+            exp = ref + timedelta(days=7)
+    days = max(0, (exp - ref).days)
+    return round(spot * FUT_BASIS_RATE * days / 365.0, 2)
+
+
+def _futures_price(underlying, spot, entry_dt=None, contract=None):
+    """Tradable index futures price = spot + cost-of-carry basis (spot itself for non-index symbols)."""
+    try:
+        spot_f = float(spot or 0)
+    except Exception:
+        spot_f = 0.0
+    return round(spot_f + _futures_basis(underlying, spot_f, entry_dt, contract), 2)
+
+
 def _trade_exchange_for(segment, underlying):
     if segment.startswith("BSE"):
         return "BFO"
@@ -5245,6 +5440,41 @@ def backfill_trade_contracts(conn):
         pass
 
 
+def backfill_engine_futures_prices(conn):
+    """One-time fix: engine futures trades stored the raw index spot as entry/exit price and a
+    placeholder entry_spot. Re-price them at the futures contract value (spot + basis) using the
+    real spot at entry, keeping P&L (points x qty) unchanged."""
+    try:
+        ver = conn.execute("SELECT value FROM settings WHERE key='trade_futures_basis_version'").fetchone()
+        if ver and str(ver[0]) == "1":
+            return 0
+    except Exception:
+        pass
+    changed = 0
+    try:
+        rows = conn.execute("""SELECT id, entry_time, entry_price, exit_price, entry_spot, segment, index_name, data_source, contract_symbol
+                               FROM trades WHERE segment IN ('NSE_Future','BSE_Future')
+                               AND index_name IN ('NIFTY','BANKNIFTY','FINNIFTY','MIDCPNIFTY','SENSEX','BANKEX')
+                               AND COALESCE(entry_price,0) > 0
+                               AND ABS(COALESCE(entry_price,0) - COALESCE(entry_spot,0)) > 1""").fetchall()
+        for r in rows:
+            d = row_dict(r)
+            ep = float(d.get("entry_price") or 0)
+            basis = _futures_basis(d.get("index_name"), ep, d.get("entry_time"), d.get("contract_symbol"))
+            if basis <= 0:
+                continue
+            xp = d.get("exit_price")
+            new_xp = round(float(xp) + basis, 2) if xp is not None else xp
+            conn.execute("UPDATE trades SET entry_price=?, exit_price=?, entry_spot=? WHERE id=?",
+                         (round(ep + basis, 2), new_xp, round(ep, 2), d["id"]))
+            changed += 1
+        conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('trade_futures_basis_version','1')")
+        conn.commit()
+    except Exception:
+        pass
+    return changed
+
+
 def engine_trade_meta(pos, notes, entry_px, qty):
     """Explicit contract metadata for a newly closed engine / manual option trade."""
     fam = str(pos["strategy_family"] or "")
@@ -5327,20 +5557,30 @@ def engine_trade_meta(pos, notes, entry_px, qty):
         return {"contract_symbol": contract, "lots": float(qty), "lot_size": float(TRADE_LOT_SIZES[und]), "segment": seg,
                 "index_name": und, "data_source": "Option Chain", "strategy_tag": tag,
                 "entry_spot": float(notes.get("entry_spot") or 0) or _trade_live_spot(und)}
+    # Real spot at entry from the position notes (fixes live marking); only synthetic
+    # (seeded / legacy) rows fall back to the deterministic placeholder spot.
+    try:
+        _notes_spot = float(notes.get("entry_spot") or 0)
+    except Exception:
+        _notes_spot = 0.0
     _mc = _mcx_code(sym)
     und = _mc if _mc else (sym if sym in TRADE_LOT_SIZES else ("RELIANCE" if sym == "RELIANCE" else "NIFTY"))
     if _mc:
         seg, contract = "MCX_Future", _make_contract_symbol(und, et, future=True)
-        lot_size, esp = TRADE_LOT_SIZES[und], TRADE_LIVE_BASE[und] * (1 + 0.003 * ((tid % 5) - 2) / 2.0)
+        lot_size = TRADE_LOT_SIZES[und]
+        esp = _notes_spot or (TRADE_LIVE_BASE[und] * (1 + 0.003 * ((tid % 5) - 2) / 2.0))
     elif und in ("SENSEX", "BANKEX"):
         seg, contract = "BSE_Future", _make_contract_symbol(und, et, future=True)
-        lot_size, esp = TRADE_LOT_SIZES[und], TRADE_LIVE_BASE[und] * (1 + 0.003 * ((tid % 5) - 2) / 2.0)
+        lot_size = TRADE_LOT_SIZES[und]
+        esp = _notes_spot or (TRADE_LIVE_BASE[und] * (1 + 0.003 * ((tid % 5) - 2) / 2.0))
     elif und in ("NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY"):
         seg, contract = "NSE_Future", _make_contract_symbol(und, et, future=True)
-        lot_size, esp = TRADE_LOT_SIZES[und], TRADE_STRIKE_BASE[und] + ((tid % 7) - 3) * TRADE_STRIKE_STEP[und] * 0.4
+        lot_size = TRADE_LOT_SIZES[und]
+        esp = _notes_spot or (TRADE_STRIKE_BASE[und] + ((tid % 7) - 3) * TRADE_STRIKE_STEP[und] * 0.4)
     else:
         seg, contract = "Cash", _make_contract_symbol(und, et, cash=True)
-        lot_size, esp = 1, TRADE_LIVE_BASE.get(und, entry_px) * (1 + 0.003 * ((tid % 5) - 2) / 2.0)
+        lot_size = 1
+        esp = _notes_spot or (TRADE_LIVE_BASE.get(und, entry_px) * (1 + 0.003 * ((tid % 5) - 2) / 2.0))
     return {"contract_symbol": contract, "lots": float(qty), "lot_size": float(lot_size), "segment": seg, "index_name": und,
             "data_source": "MCX" if _mc else "MT4", "strategy_tag": tag, "entry_spot": round(esp, 2)}
 
@@ -5375,7 +5615,11 @@ def trade_live_price(d):
     if seg == "Cash":
         live = ep * (spot / esp) if esp else ep
     elif seg.endswith("Future"):
-        live = ep + (spot - esp)
+        if und in INDEX_FUTURES:
+            # Mark the futures contract itself (live spot + cost-of-carry basis), not the index.
+            live = _futures_price(und, spot, TODAY, str(d.get("contract_symbol") or ""))
+        else:
+            live = ep + (spot - esp)
     else:
         contract = str(d.get("contract_symbol") or "")
         m = re.search(r"([CP])(\d+(?:\.\d+)?)$", contract)
@@ -7159,13 +7403,314 @@ def _smtp_send(to_addr, subject, body, kind="test"):
 
 
 # ============================================================================
+# Broker Advice — Trendlyne broker-consensus proxy/cache
+# ============================================================================
+BROKER_ADVICE_SOURCE_URL = os.environ.get(
+    "BROKER_ADVICE_SOURCE_URL",
+    "https://newpenal.deepmindinfotech.com/backend/trendlyne/cards?limit=10000&search=",
+)
+BROKER_ADVICE_CACHE_TTL = 15 * 60
+try:
+    BROKER_ADVICE_POLL_SECONDS = max(30, int(os.environ.get("BROKER_ADVICE_POLL_SECONDS", "60") or 60))
+except Exception:
+    BROKER_ADVICE_POLL_SECONDS = 60
+_BROKER_ADVICE_LOCK = _threading.Lock()
+_BROKER_ADVICE_SOURCE_LABEL = "Trendlyne broker-consensus feed via Master Research"
+_BROKER_ADVICE_MEM = {
+    "payload": None, "fetched_at": "", "fetched_ts": 0.0, "etag": "",
+    "fingerprint": "", "data_updated_at": "", "last_checked_at": "", "revision": 0,
+}
+
+
+def _broker_advice_counts(items):
+    counts = {"ALL": len(items), "BUY": 0, "ACCUMULATE": 0, "HOLD": 0, "SELL": 0}
+    for item in items:
+        cat = str((item or {}).get("category") or "").strip().upper()
+        if cat in counts and cat != "ALL":
+            counts[cat] += 1
+    return counts
+
+
+def _normalize_broker_advice(payload):
+    if not isinstance(payload, dict):
+        raise ValueError("Broker Advice upstream returned an invalid response")
+    items = payload.get("data")
+    if not isinstance(items, list):
+        raise ValueError("Broker Advice upstream response has no stock list")
+    return {
+        "status": True,
+        "data": items,
+        "counts": _broker_advice_counts(items),
+        "totalItems": len(items),
+        "totalPages": 1,
+    }
+
+
+def _ensure_broker_advice_schema(conn):
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS broker_advice_cache (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            payload TEXT NOT NULL,
+            fetched_at TEXT,
+            fetched_ts REAL DEFAULT 0,
+            source_url TEXT,
+            etag TEXT DEFAULT '',
+            fingerprint TEXT DEFAULT '',
+            data_updated_at TEXT DEFAULT '',
+            last_checked_at TEXT DEFAULT '',
+            revision INTEGER DEFAULT 0
+        )"""
+    )
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(broker_advice_cache)").fetchall()}
+    for name, ddl in (
+        ("etag", "TEXT DEFAULT ''"),
+        ("fingerprint", "TEXT DEFAULT ''"),
+        ("data_updated_at", "TEXT DEFAULT ''"),
+        ("last_checked_at", "TEXT DEFAULT ''"),
+        ("revision", "INTEGER DEFAULT 0"),
+    ):
+        if name not in cols:
+            try:
+                conn.execute("ALTER TABLE broker_advice_cache ADD COLUMN %s %s" % (name, ddl))
+            except Exception:
+                pass
+
+
+def _fetch_broker_advice_upstream(etag=""):
+    """Fetch upstream with If-None-Match; returns (payload, etag, sha256, not_modified)."""
+    import hashlib as _hashlib
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Aries Broker Advice)",
+        "Accept": "application/json",
+        "Accept-Encoding": "identity",
+        "Referer": "https://software.masterresearch.co.in/",
+    }
+    if etag:
+        headers["If-None-Match"] = etag
+    req = _urllib_request.Request(BROKER_ADVICE_SOURCE_URL, headers=headers)
+    try:
+        resp = _urllib_request.urlopen(req, timeout=30)
+    except Exception as exc:
+        if getattr(exc, "code", None) == 304:
+            return None, etag, "", True
+        raise
+    with resp:
+        raw = resp.read(20 * 1024 * 1024)
+        response_etag = str(resp.headers.get("ETag") or "")
+    parsed = json.loads(raw.decode("utf-8", "replace"))
+    return _normalize_broker_advice(parsed), response_etag or etag, _hashlib.sha256(raw).hexdigest(), False
+
+
+def _broker_advice_state_from_row(row, now_ts=None):
+    if not row:
+        return None
+    try:
+        payload = json.loads(row["payload"])
+    except Exception:
+        return None
+    keys = set(row.keys())
+    fetched_at = row["fetched_at"] or ""
+    return {
+        "payload": payload,
+        "fetched_at": fetched_at,
+        "fetched_ts": float(row["fetched_ts"] or now_ts or _time.time()),
+        "etag": (row["etag"] if "etag" in keys else "") or "",
+        "fingerprint": (row["fingerprint"] if "fingerprint" in keys else "") or "",
+        "data_updated_at": ((row["data_updated_at"] if "data_updated_at" in keys else "") or fetched_at),
+        "last_checked_at": ((row["last_checked_at"] if "last_checked_at" in keys else "") or fetched_at),
+        "revision": int((row["revision"] if "revision" in keys else 0) or 0),
+    }
+
+
+def _broker_advice_meta(state, *, stale=False, warning="", changed=False):
+    return {
+        "payload": state["payload"],
+        "fetched_at": state.get("fetched_at") or "",
+        "fetched_ts": float(state.get("fetched_ts") or 0.0),
+        "etag": state.get("etag") or "",
+        "fingerprint": state.get("fingerprint") or "",
+        "data_updated_at": state.get("data_updated_at") or state.get("fetched_at") or "",
+        "last_checked_at": state.get("last_checked_at") or state.get("fetched_at") or "",
+        "revision": int(state.get("revision") or 0),
+        "stale": bool(stale),
+        "warning": warning,
+        "changed": bool(changed),
+        "source": _BROKER_ADVICE_SOURCE_LABEL,
+    }
+
+
+def _refresh_broker_advice(force_network=True):
+    """Conditional GET upstream; update cache + revision only when stock data changed."""
+    with _BROKER_ADVICE_LOCK:
+        now_ts = _time.time()
+        conn = db()
+        try:
+            _ensure_broker_advice_schema(conn)
+            row = conn.execute("SELECT * FROM broker_advice_cache WHERE id=1").fetchone()
+        finally:
+            conn.close()
+        if _BROKER_ADVICE_MEM.get("payload"):
+            current = dict(_BROKER_ADVICE_MEM)
+        else:
+            current = _broker_advice_state_from_row(row, now_ts)
+
+        try:
+            fetched, etag, fingerprint, not_modified = _fetch_broker_advice_upstream(
+                (current or {}).get("etag") or ""
+            )
+            checked_at = ist_now().strftime("%Y-%m-%d %H:%M:%S")
+            if not_modified and current:
+                current["last_checked_at"] = checked_at
+                current["stale"] = False
+                current["warning"] = ""
+                conn = db()
+                try:
+                    _ensure_broker_advice_schema(conn)
+                    conn.execute(
+                        "UPDATE broker_advice_cache SET last_checked_at=?, source_url=? WHERE id=1",
+                        (checked_at, BROKER_ADVICE_SOURCE_URL),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+                _BROKER_ADVICE_MEM.update({k: current.get(k) for k in (
+                    "payload", "fetched_at", "fetched_ts", "etag", "fingerprint",
+                    "data_updated_at", "last_checked_at", "revision",
+                )})
+                return _broker_advice_meta(current, changed=False)
+
+            changed = bool(
+                not current or not current.get("payload") or
+                (fingerprint and fingerprint != (current.get("fingerprint") or ""))
+            )
+            if changed:
+                revision = int((current or {}).get("revision") or 0) + 1
+                new_state = {
+                    "payload": fetched,
+                    "fetched_at": checked_at,
+                    "fetched_ts": now_ts,
+                    "etag": etag,
+                    "fingerprint": fingerprint,
+                    "data_updated_at": checked_at,
+                    "last_checked_at": checked_at,
+                    "revision": revision,
+                }
+                encoded = json.dumps(fetched, ensure_ascii=False)
+                conn = db()
+                try:
+                    _ensure_broker_advice_schema(conn)
+                    conn.execute(
+                        """INSERT OR REPLACE INTO broker_advice_cache
+                           (id,payload,fetched_at,fetched_ts,source_url,etag,fingerprint,
+                            data_updated_at,last_checked_at,revision)
+                           VALUES (1,?,?,?,?,?,?,?,?,?)""",
+                        (encoded, checked_at, now_ts, BROKER_ADVICE_SOURCE_URL, etag,
+                         fingerprint, checked_at, checked_at, revision),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+                _BROKER_ADVICE_MEM.update(new_state)
+                return _broker_advice_meta(new_state, changed=True)
+
+            # Upstream returned 200 with the same content: update validator/check time only.
+            if current:
+                current["etag"] = etag or current.get("etag") or ""
+                current["last_checked_at"] = checked_at
+                current["stale"] = False
+                current["warning"] = ""
+                conn = db()
+                try:
+                    _ensure_broker_advice_schema(conn)
+                    conn.execute(
+                        """UPDATE broker_advice_cache
+                           SET etag=?, fingerprint=?, last_checked_at=?, source_url=? WHERE id=1""",
+                        (current["etag"], fingerprint or current.get("fingerprint") or "", checked_at,
+                         BROKER_ADVICE_SOURCE_URL),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+                _BROKER_ADVICE_MEM.update({k: current.get(k) for k in (
+                    "payload", "fetched_at", "fetched_ts", "etag", "fingerprint",
+                    "data_updated_at", "last_checked_at", "revision",
+                )})
+                return _broker_advice_meta(current, changed=False)
+            raise ValueError("Upstream returned no usable Broker Advice data")
+        except Exception as exc:
+            # Serve cached data (even if old) rather than breaking the page.
+            warning = "Upstream refresh failed; showing cached data: %s" % str(exc)[:180]
+            if current and current.get("payload"):
+                return _broker_advice_meta(current, stale=True, warning=warning, changed=False)
+            if row:
+                cached = _broker_advice_state_from_row(row, now_ts)
+                if cached:
+                    _BROKER_ADVICE_MEM.update(cached)
+                    return _broker_advice_meta(cached, stale=True, warning=warning, changed=False)
+            raise
+
+
+def _get_broker_advice_payload(force=False):
+    """Return current snapshot from memory/DB; fetch only if missing, stale or forced."""
+    if not force and _BROKER_ADVICE_MEM.get("payload"):
+        age = _time.time() - float(_BROKER_ADVICE_MEM.get("fetched_ts") or 0)
+        if age < BROKER_ADVICE_CACHE_TTL:
+            return _broker_advice_meta(dict(_BROKER_ADVICE_MEM), changed=False)
+    if not force:
+        with _BROKER_ADVICE_LOCK:
+            conn = db()
+            try:
+                _ensure_broker_advice_schema(conn)
+                row = conn.execute("SELECT * FROM broker_advice_cache WHERE id=1").fetchone()
+            finally:
+                conn.close()
+            state = _broker_advice_state_from_row(row)
+            if state:
+                _BROKER_ADVICE_MEM.update(state)
+                age = _time.time() - float(state.get("fetched_ts") or 0)
+                if age < BROKER_ADVICE_CACHE_TTL:
+                    return _broker_advice_meta(state, changed=False)
+    return _refresh_broker_advice(force_network=True)
+
+
+def _broker_advice_worker_loop():
+    _time.sleep(4.0)
+    while True:
+        try:
+            _refresh_broker_advice(force_network=True)
+        except Exception:
+            pass
+        _time.sleep(BROKER_ADVICE_POLL_SECONDS)
+
+
+# ============================================================================
 # Request handler
 # ============================================================================
 class Handler(BaseHTTPRequestHandler):
-    server_version = "AriesPanel/1.0"
+    server_version = "AriesPanel"
+
+    def version_string(self):
+        return "AriesPanel"
 
     def log_message(self, fmt, *args):
         pass
+
+    SECURITY_HEADERS = {
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+        "Permissions-Policy": "geolocation=(), microphone=(), camera=(), payment=()",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "Content-Security-Policy": (
+            "default-src 'self'; "
+            "script-src 'self'; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src 'self' data: https://fonts.gstatic.com; "
+            "img-src 'self' data: https:; "
+            "connect-src 'self' https: wss: ws:; "
+            "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        ),
+    }
 
     # ---------- low-level helpers ----------
     def _send(self, status, payload, content_type="application/json", extra_headers=None):
@@ -7179,8 +7724,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        for hk, hv in (extra_headers or {}).items():
-            self.send_header(str(hk), str(hv))
+        headers = dict(self.SECURITY_HEADERS)
+        if extra_headers:
+            headers.update({str(k): str(v) for k, v in extra_headers.items()})
+        for hk, hv in headers.items():
+            self.send_header(hk, hv)
         self.end_headers()
         try:
             self.wfile.write(body)
@@ -7325,7 +7873,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             return self._file(spa_entry, "text/html; charset=utf-8")
         # Single-segment React routes must not be mistaken for Aries-style /<username> broker callbacks.
-        single_segment_spa = ("/login", "/forgot-password", "/broker-guides", "/favicon.ico")
+        single_segment_spa = ("/login", "/forgot-password", "/broker-guides", "/broker-advice", "/favicon.ico")
         m_user = re.match(r"^/([A-Za-z0-9_-]{3,32})/?$", path)
         if m_user and path != "/assets" and path not in single_segment_spa:
             q = dict(urllib.parse.parse_qs(parsed.query))
@@ -7491,6 +8039,9 @@ class Handler(BaseHTTPRequestHandler):
 
         # live NSE market indices (all roles)
         if key == ("GET", "/livemarket"): return self.api_livemarket(user)
+        # Broker Advice stock consensus (all active roles)
+        if key == ("GET", "/broker-advice/cards"): return self.api_broker_advice_cards(query, user)
+        if key == ("GET", "/broker-advice/status"): return self.api_broker_advice_status(user)
         # live commodity market (all roles)
         if key == ("GET", "/commoditymarket"): return self.api_commoditymarket(user)
         # Increnzo-style Signal Copy + Rule Strategy engine
@@ -7561,7 +8112,7 @@ class Handler(BaseHTTPRequestHandler):
         if key == ("GET", "/admingrouptable"): return self.api_groups(user)
         if key == ("POST", "/adminstrategiesgroup"): return self.api_group_create(body, user)
         if key == ("DELETE", "/deletegroup"): return self.api_group_delete(body, query, user)
-        if key == ("POST", "/groupstrategies"): return self.api_group_strategies(body)
+        if key == ("POST", "/groupstrategies"): return self.api_group_strategies(body, user)
         if key == ("POST", "/Option_Detail"): return self.api_option_detail(body)
         if key == ("POST", "/AdminAddscript") or key == ("POST", "/Addscript"): return self.api_script_create(body, user)
         if key == ("POST", "/Continue"): return self.api_script_toggle(body, True, user)
@@ -7776,7 +8327,7 @@ class Handler(BaseHTTPRequestHandler):
         token, exp_s = create_session(conn, u["id"], ip)
         conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
                      (u["name"] or u["username"], u["role"].capitalize(), "Login",
-                      datetime(2026, 12, 17, 12, 0, 0).strftime("%Y-%m-%d %H:%M:%S")))
+                      ist_now().strftime("%Y-%m-%d %H:%M:%S")))
         conn.commit()
         conn.close()
         d = user_public_full(u)
@@ -7801,7 +8352,7 @@ class Handler(BaseHTTPRequestHandler):
             if user:
                 conn.execute("INSERT INTO activity_logs (user, role, action, created_at) VALUES (?,?,?,?)",
                              (user["name"] or user["username"], user["role"].capitalize(), "Logout",
-                              datetime(2026, 12, 17, 12, 0, 0).strftime("%Y-%m-%d %H:%M:%S")))
+                              ist_now().strftime("%Y-%m-%d %H:%M:%S")))
             conn.commit()
             conn.close()
         return self._send(200, {"Status": True})
@@ -8024,7 +8575,8 @@ class Handler(BaseHTTPRequestHandler):
             acc_type = str(body.get("account_type") or "live").strip()
             if acc_type not in ACCOUNT_TYPES:
                 return self._send(200, {"Status": False, "message": "Account type must be live, demo or trial3"})
-            sub_id = body.get("subadmin_id") or (user["id"] if user["role"] == "subadmin" else None)
+            # SubAdmin may only create clients under their own scope.
+            sub_id = user["id"] if user["role"] == "subadmin" else (body.get("subadmin_id") or None)
             if sub_id:
                 if not conn.execute("SELECT id FROM users WHERE id=? AND role='subadmin'", (sub_id,)).fetchone():
                     return self._send(200, {"Status": False, "message": "SubAdmin not found"})
@@ -8354,7 +8906,12 @@ class Handler(BaseHTTPRequestHandler):
         conn = db()
         st = self._settings_dict(conn)
         conn.close()
-        return self._send(200, {"Status": True, "Data": st})
+        # Public/shared settings whitelist only. Never expose SMTP, Razorpay or
+        # other secret-bearing values through this endpoint.
+        safe_keys = ("data_start_time", "data_feed", "auto_login", "ip_price", "disclaimer",
+                     "company_name", "active_theme", "logo_url", "favicon_url", "brand_color")
+        data = {k: st.get(k, "") for k in safe_keys if k in st}
+        return self._send(200, {"Status": True, "Data": data})
 
     def api_settings_update(self, body, user):
         if user["role"] not in ("admin", "superadmin"):
@@ -8801,6 +9358,8 @@ class Handler(BaseHTTPRequestHandler):
     # Strategy groups / scripts
     # ========================================================================
     def api_groups(self, user):
+        if user["role"] not in ("admin", "superadmin", "subadmin"):
+            return self._send(403, {"Status": False, "message": "Admin privileges required"})
         conn = db()
         rows = conn.execute("SELECT * FROM groups ORDER BY id").fetchall()
         scripts = conn.execute("SELECT * FROM scripts ORDER BY id").fetchall()
@@ -8884,7 +9443,9 @@ class Handler(BaseHTTPRequestHandler):
         conn.close()
         return self._send(200, {"Status": True, "message": "Bot deleted successfully"})
 
-    def api_group_strategies(self, body):
+    def api_group_strategies(self, body, user=None):
+        if user is None or user["role"] not in ("admin", "superadmin", "subadmin"):
+            return self._send(403, {"Status": False, "message": "Admin privileges required"})
         group = body.get("Group") or body.get("group") or ""
         strategy = body.get("Strategy") or body.get("strategy") or ""
         conn = db()
@@ -9167,8 +9728,10 @@ class Handler(BaseHTTPRequestHandler):
         return None  # all
 
     def api_trades(self, body, query, user):
-        if user["role"] != "admin":
-            return self._send(403, {"Status": False, "message": "Trade History is available only to Admin"})
+        # All authenticated roles may read trades; _trade_scope below enforces
+        # row-level ownership (clients = own trades, subadmin = own clients).
+        if user["role"] not in ("admin", "superadmin", "subadmin", "user"):
+            return self._send(403, {"Status": False, "message": "Not allowed"})
         family = body.get("MainStrategy") or (query.get("family") or ["All"])[0] or "All"
         frm = normalize_date(body.get("From_date") or (query.get("from") or [""])[0])
         to = normalize_date(body.get("To_date") or (query.get("to") or [""])[0])
@@ -9184,8 +9747,41 @@ class Handler(BaseHTTPRequestHandler):
         include_test = str(body.get("include_test") if body.get("include_test") is not None else (query.get("include_test") or [""])[0] or "").strip().lower() in ("1", "true", "yes")
         f_commodity_only = str(body.get("CommodityOnly") if body.get("CommodityOnly") is not None else (query.get("commodity") or [""])[0] or "").strip().lower() in ("1", "true", "yes", "on")
         f_exclude_commodity = str(body.get("ExcludeCommodity") if body.get("ExcludeCommodity") is not None else (query.get("exclude_commodity") or [""])[0] or "").strip().lower() in ("1", "true", "yes", "on")
+        try:
+            page = max(1, int(float(body.get("page") if body.get("page") is not None else (query.get("page") or [1])[0] or 1)))
+        except Exception:
+            page = 1
+        try:
+            page_size = max(1, min(50000, int(float(body.get("page_size") if body.get("page_size") is not None else (query.get("page_size") or [100])[0] or 100))))
+        except Exception:
+            page_size = 100
+        sort_key = str(body.get("sort") if body.get("sort") is not None else (query.get("sort") or [""])[0] or "").strip()
+        sort_dir = str(body.get("dir") if body.get("dir") is not None else (query.get("dir") or [""])[0] or "").strip().lower()
+        if sort_dir not in ("asc", "desc"):
+            sort_dir = ""
         conn = db()
         allowed = self._trade_scope(conn, user, req_user)
+        # Current admin-set per-client lot values (panels.lot), exposed to the Trade
+        # History header so admin sees the same Lot: N setting as the client panel.
+        lot_settings = []
+        try:
+            userd = dict(user)
+            if userd["role"] == "user":
+                lot_users = [{"username": userd["username"], "name": userd.get("name") or userd["username"]}]
+            else:
+                lot_users = [dict(r) for r in conn.execute(
+                    "SELECT username, name FROM users WHERE role='user' ORDER BY id").fetchall()]
+                if allowed is not None:
+                    lot_users = [u for u in lot_users if u["username"] in allowed]
+            for lu in lot_users:
+                lot_settings.append({
+                    "username": lu["username"],
+                    "name": lu.get("name") or lu["username"],
+                    "lot": _client_lot(conn, lu["username"]),
+                })
+        except Exception:
+            lot_settings = []
+        viewer_lot = _client_lot(conn, user["username"])
         rows = conn.execute("SELECT * FROM trades ORDER BY created_at DESC, id DESC").fetchall()
         data_rows = [row_dict(r) for r in rows]
         # User Trade History also shows their currently OPEN positions so they can exit
@@ -9205,7 +9801,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass
 
-        def _match(d):
+        def _match(d, ignore_segment=False):
             day = str(d.get("created_at") or "")[:10]
             if d.get("is_test") and not include_test:
                 return False
@@ -9232,7 +9828,7 @@ class Handler(BaseHTTPRequestHandler):
             lot_size_row = float(d.get("lot_size") or 1) or 1.0
             lots_count = lots / lot_size_row if lot_size_row > 0 else lots
             emode = "Live" if str(d.get("execution_mode") or "").lower().startswith("live") else "Mock"
-            if f_seg and f_seg not in ("ALL", "All") and seg != f_seg:
+            if not ignore_segment and f_seg and f_seg not in ("ALL", "All") and seg != f_seg:
                 return False
             if f_tag and f_tag not in ("All",) and tag != f_tag:
                 return False
@@ -9249,6 +9845,15 @@ class Handler(BaseHTTPRequestHandler):
             if f_mode and f_mode not in ("all",) and emode.lower() != f_mode:
                 return False
             return True
+
+        # Segment tab counts ignore the currently selected segment but keep every
+        # other filter, matching the previous client-side tab badges.
+        segment_counts = {"ALL": 0}
+        for d in data_rows:
+            if _match(d, ignore_segment=True):
+                sg = d.get("segment") or "NSE_Option"
+                segment_counts[sg] = segment_counts.get(sg, 0) + 1
+                segment_counts["ALL"] += 1
 
         out = []
         total_pnl = 0.0
@@ -9317,13 +9922,99 @@ class Handler(BaseHTTPRequestHandler):
                 "IsOpenPosition": _is_open_pos, "PositionId": d.get("_position_id"),
             })
         conn.close()
+
+        # Server-side sorting + pagination: the browser receives only the visible
+        # page, not the complete trade history payload on every 6s refresh.
+        def _abs_target(r):
+            entry = float(r.get("EPrice") or 0)
+            raw = float(r.get("Target") or 0)
+            if not (entry > 0) or not (raw > 0):
+                return 0.0
+            if raw > entry * 0.5:
+                return round(raw, 2)
+            is_buy = str(r.get("TradeType") or "").upper() == "BUY"
+            return round(max(0, entry + raw if is_buy else entry - raw), 2)
+
+        def _abs_sl(r):
+            entry = float(r.get("EPrice") or 0)
+            raw = float(r.get("SL") or 0)
+            if not (entry > 0) or not (raw > 0):
+                return 0.0
+            if raw > entry * 0.5:
+                return round(raw, 2)
+            is_buy = str(r.get("TradeType") or "").upper() == "BUY"
+            return round(max(0, entry - raw if is_buy else entry + raw), 2)
+
+        if sort_key and sort_dir:
+            def _sv(r):
+                k = sort_key
+                if k == "symbol":
+                    return str(r.get("Contract") or r.get("Symbol") or "").lower()
+                if k == "user":
+                    return str(r.get("Username") or "").lower()
+                if k == "etime":
+                    return str(r.get("ETime") or "")
+                if k == "xtime":
+                    return str(r.get("ExitTime") or "")
+                if k == "tag":
+                    return str(r.get("StrategyTag") or "").lower()
+                if k == "qty":
+                    return float(r.get("Quantity") or r.get("Lots") or 0)
+                if k == "eprice":
+                    return float(r.get("EPrice") or 0)
+                if k == "xprice":
+                    return float(r.get("ExitPrice") or 0)
+                if k == "live":
+                    return float(r.get("LivePrice") or 0)
+                if k == "pnl":
+                    return float(r.get("PnL") or 0)
+                if k == "type":
+                    return str(r.get("TradeType") or "").lower()
+                if k == "trade":
+                    return 0 if (not r.get("ExitTime") or r.get("ExitPrice") is None or r.get("ExitPrice") == "") else 1
+                if k == "target":
+                    return _abs_target(r)
+                if k == "sl":
+                    return _abs_sl(r)
+                return ""
+            out.sort(key=_sv, reverse=(sort_dir == "desc"))
+
+        pnls = [float(r.get("PnL") or 0) for r in out]
+        live_vals = [float(r.get("LivePnL") or 0) for r in out]
+        wins = sum(1 for p in pnls if p > 0)
+        losses = sum(1 for p in pnls if p < 0)
+        live_n = sum(1 for r in out if r.get("TradeMode") == "Live")
+        summary = {
+            "total": len(out), "pnl": round(sum(pnls), 2), "livePnl": round(sum(live_vals), 2),
+            "wins": wins, "losses": losses,
+            "best": round(max(pnls), 2) if pnls else 0.0,
+            "worst": round(min(pnls), 2) if pnls else 0.0,
+            "lotsSum": round(sum(float(r.get("LotsCount") or 0) for r in out), 4),
+            "liveN": live_n, "mockN": len(out) - live_n,
+        }
+        total_rows = len(out)
+        total_pages = max(1, (total_rows + page_size - 1) // page_size)
+        if page > total_pages:
+            page = total_pages
+        page_start = (page - 1) * page_size
+        page_rows = out[page_start:page_start + page_size]
+
         facets = {
             "tags": sorted(x for x in ft if x), "lots": [int(x) if x == int(x) else x for x in sorted(fl)],
             "sources": sorted(x for x in fs if x), "indexes": sorted(x for x in fi if x),
             "segments": [sg for sg in TRADE_SEGMENTS if sg in fg],
         }
         overall = [{"PnL": round(total_pnl, 2)}]
-        return self._send(200, {"Status": True, "data": out, "Overall": overall, "Total": len(out), "facets": facets})
+        pooled_lot = None
+        if lot_settings:
+            vals = {int(x["lot"]) for x in lot_settings}
+            pooled_lot = next(iter(vals)) if len(vals) == 1 else None
+        return self._send(200, {
+            "Status": True, "data": page_rows, "Overall": overall,
+            "Total": total_rows, "total": total_rows, "page": page, "page_size": page_size,
+            "total_pages": total_pages, "summary": summary, "segment_counts": segment_counts,
+            "facets": facets, "client_lots": lot_settings, "client_lot": pooled_lot, "viewer_lot": viewer_lot,
+        })
 
     def api_trade_responses(self, query, user):
         conn = db()
@@ -9464,6 +10155,10 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, {"Status": True, "message": "Update published"})
 
     def api_client_ip(self, user):
+        if user["role"] == "user":
+            return self._send(403, {"Status": False, "message": "Admin privileges required"})
+        if user["role"] not in ("admin", "superadmin", "subadmin"):
+            return self._send(403, {"Status": False, "message": "Admin privileges required"})
         conn = db()
         if user["role"] == "subadmin":
             rows = conn.execute("SELECT * FROM users WHERE role='user' AND subadmin_id=?", (user["id"],)).fetchall()
@@ -11496,6 +12191,64 @@ class Handler(BaseHTTPRequestHandler):
                                             "realized_pnl": round(realized, 2), "total_pnl": round(open_pnl + realized, 2)}})
 
     # ========================================================================
+    # Broker Advice (stock analyst consensus feed)
+    # ========================================================================
+    def api_broker_advice_cards(self, query, user):
+        search = str((query.get("search") or [""])[0] or "").strip().lower()
+        force = str((query.get("refresh") or [""])[0] or "").strip().lower() in ("1", "true", "yes")
+        try:
+            meta = _get_broker_advice_payload(force=force)
+        except Exception as exc:
+            return self._send(502, {"Status": False, "status": False,
+                                    "message": "Unable to load Broker Advice data: %s" % str(exc)[:200],
+                                    "data": [], "counts": {"ALL": 0, "BUY": 0, "HOLD": 0, "SELL": 0}})
+        items = list(meta["payload"].get("data") or [])
+        if search:
+            items = [
+                item for item in items
+                if search in str(item.get("symbol") or "").lower()
+                or search in str(item.get("company_name") or "").replace("-", " ").lower()
+            ]
+        counts = _broker_advice_counts(items)
+        return self._send(200, {
+            "Status": True,
+            "status": True,
+            "data": items,
+            "counts": counts,
+            "totalItems": len(items),
+            "totalPages": 1,
+            "fetched_at": meta["fetched_at"],
+            "data_updated_at": meta["data_updated_at"],
+            "last_checked_at": meta["last_checked_at"],
+            "revision": meta["revision"],
+            "changed": bool(meta.get("changed")),
+            "poll_seconds": BROKER_ADVICE_POLL_SECONDS,
+            "stale": bool(meta["stale"]),
+            "warning": meta["warning"],
+            "source": meta["source"],
+        })
+
+    def api_broker_advice_status(self, user):
+        try:
+            meta = _get_broker_advice_payload(force=False)
+        except Exception as exc:
+            return self._send(200, {"Status": False, "status": False,
+                                    "message": "Broker Advice status unavailable: %s" % str(exc)[:180],
+                                    "revision": 0})
+        return self._send(200, {
+            "Status": True,
+            "status": True,
+            "revision": meta["revision"],
+            "data_updated_at": meta["data_updated_at"],
+            "last_checked_at": meta["last_checked_at"],
+            "fetched_at": meta["fetched_at"],
+            "stale": bool(meta["stale"]),
+            "warning": meta["warning"],
+            "totalItems": int((meta["payload"].get("totalItems") or len(meta["payload"].get("data") or []))),
+            "poll_seconds": BROKER_ADVICE_POLL_SECONDS,
+        })
+
+    # ========================================================================
     # Engine worker, positions, orders, broker live positions
     # ========================================================================
     def api_engine_status(self, user):
@@ -12563,7 +13316,31 @@ class Handler(BaseHTTPRequestHandler):
         data["smtp_tls"] = st.get("smtp_tls", "1")
         data["smtp_pass_set"] = bool(st.get("smtp_pass"))
         data["company_name"] = st.get("company_name") or COMPANY
-        return self._send(200, {"Status": True, "Data": data, "email_log": emails})
+        # Manual password-reset relay for administrators when SMTP is unavailable.
+        # Codes are encrypted at rest and only shown to Admin/SuperAdmin; an Admin
+        # sees client resets only, while SuperAdmin can also assist staff accounts.
+        resets = []
+        try:
+            now_s = ist_now().strftime("%Y-%m-%d %H:%M:%S")
+            q = """SELECT pr.id, pr.username, pr.code_enc, pr.expires_at, pr.created_at, pr.attempts, u.role
+                   FROM password_resets pr JOIN users u ON lower(u.username)=lower(pr.username)
+                   WHERE pr.used=0 AND pr.expires_at>=? """
+            params_r = [now_s]
+            if user["role"] != "superadmin":
+                q += "AND u.role='user' "
+            q += "ORDER BY pr.id DESC LIMIT 20"
+            conn = db()
+            for rr in conn.execute(q, params_r).fetchall():
+                code = _decrypt_secret(rr["code_enc"]) if rr["code_enc"] else ""
+                if not code:
+                    continue
+                resets.append({"id": rr["id"], "username": rr["username"], "role": rr["role"],
+                               "code": code, "expires_at": rr["expires_at"],
+                               "created_at": rr["created_at"], "attempts": rr["attempts"] or 0})
+            conn.close()
+        except Exception:
+            resets = []
+        return self._send(200, {"Status": True, "Data": data, "email_log": emails, "password_resets": resets})
 
     def api_system_settings_save(self, body, user):
         if user["role"] not in ("admin", "superadmin"):
@@ -13233,8 +14010,8 @@ class Handler(BaseHTTPRequestHandler):
             lines = ["## " + title] + (["" + subtitle] if subtitle else []) + [""] + [" | ".join(str(c) for c in cols)] + ["-" * 100] + [" | ".join(str(v if v is not None else "") for v in r) for r in rows[1:]]
             base = re.sub(r"[^A-Za-z0-9_-]+", "_", title)[:40] or "report"
         elif kind == "trades":
-            if user["role"] != "admin":
-                return self._send(403, {"Status": False, "message": "Trade History export is available only to Admin"})
+            if user["role"] not in ("admin", "superadmin", "subadmin", "user"):
+                return self._send(403, {"Status": False, "message": "Not allowed"})
             fam = str(body.get("family") or body.get("MainStrategy") or "All")
             frm = normalize_date(body.get("from") or body.get("From_date") or "")
             to = normalize_date(body.get("to") or body.get("To_date") or "")
@@ -13296,6 +14073,9 @@ class Handler(BaseHTTPRequestHandler):
             for i, t in enumerate(trs, 1):
                 lf = trade_live_fields(t)
                 tot += float(t.get("pnl") or 0)
+                _lots_v = float(t.get("lots") or t.get("quantity") or 1)
+                _ls_v = float(t.get("lot_size") or 1) or 1.0
+                lots_count_exp = _lots_v / _ls_v if _ls_v > 0 else _lots_v
                 rows.append([i, t.get("contract_symbol"), t.get("symbol"), t.get("segment"), round(lots_count_exp, 4), t.get("lot_size"),
                              t.get("strategy_name"), t.get("strategy_tag"), t.get("index_name"), t.get("data_source"),
                              str(t.get("created_at") or "")[:10], t.get("strategy_family"), t.get("trade_type"),
@@ -13493,8 +14273,8 @@ class Handler(BaseHTTPRequestHandler):
             now = ist_now()
             exp_s = (now + timedelta(minutes=ttl_min)).strftime("%Y-%m-%d %H:%M:%S")
             conn.execute("UPDATE password_resets SET used=1 WHERE username=? AND used=0", (u["username"],))
-            conn.execute("INSERT INTO password_resets (username, code_hash, expires_at, used, attempts, created_at, ip) VALUES (?,?,?,?,?,?,?)",
-                         (u["username"], hash_password(code), exp_s, 0, 0, now.strftime("%Y-%m-%d %H:%M:%S"), ip))
+            conn.execute("INSERT INTO password_resets (username, code_hash, expires_at, used, attempts, created_at, ip, code_enc) VALUES (?,?,?,?,?,?,?,?)",
+                         (u["username"], hash_password(code), exp_s, 0, 0, now.strftime("%Y-%m-%d %H:%M:%S"), ip, _encrypt_secret(code)))
             company = get_setting("company_name", COMPANY) or COMPANY
             sent, err = False, ""
             if (u["email"] or "").strip() and (get_setting("smtp_host", "") or "").strip():
@@ -14472,6 +15252,7 @@ def ensure_migrations(conn):
     _add("signals", [("contract_symbol", "TEXT"), ("index_name", "TEXT"), ("trade_mode", "TEXT"), ("lots", "REAL"), ("lot_size", "REAL")])
     _add("scripts", [("inc_rule_id", "INTEGER")])
     _add("sessions", [("expires_at", "TEXT"), ("last_seen", "TEXT"), ("ip", "TEXT")])
+    _add("password_resets", [("code_enc", "TEXT DEFAULT ''")])
     _add("broker_accounts", [("broker_name", "TEXT"), ("userid", "TEXT"), ("api_key", "TEXT"), ("pwd", "TEXT"),
                              ("dob", "TEXT"), ("mobileno", "TEXT"), ("api_password", "TEXT"), ("auth_key", "TEXT"),
                              ("connected", "INTEGER DEFAULT 0"), ("connected_at", "TEXT"), ("created_at", "TEXT"),
@@ -14512,7 +15293,12 @@ def ensure_migrations(conn):
                              (_tag, "admin", _now(0)))
     except Exception:
         pass
+    try:
+        _sync_master_research_products(conn)
+    except Exception:
+        pass
     backfill_trade_contracts(conn)
+    backfill_engine_futures_prices(conn)
     backfill_signal_meta(conn)
     # generate_charting_feed(conn)  # disabled — no demo feed auto-generation
     try:
@@ -14628,6 +15414,10 @@ def main():
         pass
     try:
         _threading.Thread(target=_engine_worker_loop, name="strategy-engine-worker", daemon=True).start()
+    except Exception:
+        pass
+    try:
+        _threading.Thread(target=_broker_advice_worker_loop, name="broker-advice-auto-updater", daemon=True).start()
     except Exception:
         pass
     try:

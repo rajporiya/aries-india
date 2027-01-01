@@ -148,7 +148,7 @@ export function ForgotPasswordCard({ initialIdentifier = '', onDone }: { initial
         )}
       </div>
       <div className="mt-2.5 text-[11.5px] leading-relaxed text-muted">
-        Rate limited: 3 code requests / 15 min, 8 reset attempts / 15 min. Codes are stored hashed, single-use and expire in 15 minutes. The code is delivered by email only — it is never shown in the browser. If email is not configured on this server, ask the administrator to read the code from the server log.
+        Rate limited: 3 code requests / 15 min, 8 reset attempts / 15 min. Codes are single-use, expire in 15 minutes, and are never shown in the public browser response. When email is unavailable, the one-time code is visible only to administrators under System &amp; SMTP → Pending Password Reset Codes for secure delivery.
       </div>
     </>
   )

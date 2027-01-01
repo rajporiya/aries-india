@@ -1,0 +1,2155 @@
+{
+  "origin": "https://software.masterresearch.co.in",
+  "entry": "https://software.masterresearch.co.in/assets/js/index-CX-ubaXF.js",
+  "downloaded_at_unix": 1798605580.4236026,
+  "file_count": 251,
+  "total_bytes": 6356353,
+  "queue_remaining": 0,
+  "limit_reached": false,
+  "records": [
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/index-CX-ubaXF.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\index-CX-ubaXF.js",
+      "bytes": 553815,
+      "sha256": "1660dbc453e0447af7320931efa2d3a14bfb3af6d4b39a2d329bf5647cddf21d",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Admin_Route-CDgp06Mu.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Admin_Route-CDgp06Mu.js",
+      "bytes": 21502,
+      "sha256": "5b8ecd3894cf7e00556e995774d4f715019a37f607fec03ad0efeb6ee973a39a",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/useDispatch-B7-Hzzkj.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\useDispatch-B7-Hzzkj.js",
+      "bytes": 257,
+      "sha256": "6cea7a6f90e848cb5331a4eb35f4e0fc3a3da2493eed8ea2736fa8374c519c52",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Super_Admin_Route-C4m9M1NE.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Super_Admin_Route-C4m9M1NE.js",
+      "bytes": 32206,
+      "sha256": "3006cb2d6e4bd32e9b44ae80c45ad24e6ff75651594db83a293470f7ba1b538d",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Content-B1QT3Zx-.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Content-B1QT3Zx-.js",
+      "bytes": 6524,
+      "sha256": "98cbe7b06750e12f7e6c040a662defb2572eff38fc54e73c0e0628f3236f28d7",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Korean-Da02nNnD.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Korean-Da02nNnD.js",
+      "bytes": 1019168,
+      "sha256": "f4b5461b1da9754bf516d4b7fa66ad41fb22b388c36050bf2868eb61a80b3d46",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/FileSaver.min-FdGhqVbh.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\FileSaver.min-FdGhqVbh.js",
+      "bytes": 945115,
+      "sha256": "9e09a62508e026998e72f13d7796d75b51edaf29408d15e0bb95d62658f31fd9",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Date_formet-CXG6ZLmU.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Date_formet-CXG6ZLmU.js",
+      "bytes": 24200,
+      "sha256": "ba098914f2d6fb149ebef7d50d118c672e504331c75644996fcbf45f8073a06e",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Loader-DPEjxPUT.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Loader-DPEjxPUT.js",
+      "bytes": 846,
+      "sha256": "9c0ebcf6d04c9cee7cc603a7a1a2c2b91733ec76b1a96a2f105221cca038944f",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/createLucideIcon-BBInyy_R.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\createLucideIcon-BBInyy_R.js",
+      "bytes": 1350,
+      "sha256": "fed225f5ea6d7d3ff8366727f4c8b918ff375cfecfb96fd965041d8ef89f8047",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/radio-BRuDB6JM.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\radio-BRuDB6JM.js",
+      "bytes": 372,
+      "sha256": "439bbf7747af0b8e87d839555a4aa9fb52147cc72ca67524131fcad4025d1ac0",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/layers-BaYVAeRW.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\layers-BaYVAeRW.js",
+      "bytes": 408,
+      "sha256": "203df967965de68f25a42c0f136ddec39c18d7b8fb4b7d9051f3f76708e039d0",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/activity-D_kK2t8M.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\activity-D_kK2t8M.js",
+      "bytes": 145,
+      "sha256": "fc1529861b537f457e93455384a90886f74ef5cb1a5b4722c9f93561384295ef",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/search-CTl5fNsi.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\search-CTl5fNsi.js",
+      "bytes": 175,
+      "sha256": "7785b10cfaa88cf57e5f662bdbb8072989ffb08857f52beb77db7c9c8ea9ab60",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/sliders-horizontal-8Hr9hX99.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\sliders-horizontal-8Hr9hX99.js",
+      "bytes": 592,
+      "sha256": "2097cf13683c00fd1b3146897db2c3c749efa33ae1eef19c8fb0dc7c36819857",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/external-link-CuLR5jQW.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\external-link-CuLR5jQW.js",
+      "bytes": 287,
+      "sha256": "80b0cba620acc637f95f5b8a9615dbc5d35a533efa04769017e1ad9639ac06e2",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/refresh-cw-Y_OQXasP.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\refresh-cw-Y_OQXasP.js",
+      "bytes": 328,
+      "sha256": "25574311c522874acd69df673c46014029270e97343c03f79484e5fb79b51cce",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/User_Route-D3vH92-O.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\User_Route-D3vH92-O.js",
+      "bytes": 8824,
+      "sha256": "41b715a766c45e34b897284b8c33fdf8218482a63d6cc8da88b1cb92a542b70a",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/ForgetPassword-CQrQoe8g.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\ForgetPassword-CQrQoe8g.js",
+      "bytes": 1918,
+      "sha256": "4b650b8b9e32129f4c8acc81ee70ae92e6e2485af8dc532f65b67bfa02be03c9",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/index-Dy4M_MMf.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\index-Dy4M_MMf.js",
+      "bytes": 11895,
+      "sha256": "a018879a864042b9794ef3217779a9f212225cc1bd9006acfb21a14a0acb369c",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Formik_form-AQhDwg-w.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Formik_form-AQhDwg-w.js",
+      "bytes": 10821,
+      "sha256": "786083c8b9e48508dd659b03e043edbecfb5ded36ced63fb39530760eb3e6e11",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/formik.esm-BS8N2guy.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\formik.esm-BS8N2guy.js",
+      "bytes": 30082,
+      "sha256": "359cedac1982859096770e1a3b6c72b557d3aea27efde783c63aad30839b6094",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Common_Messages-aq1wdu0Y.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Common_Messages-aq1wdu0Y.js",
+      "bytes": 2135,
+      "sha256": "c19ea55daab8b1f8dbaed86fde78334e534e6791108172937f3e3e59019b2a7d",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Common_regex-D2oBaSOf.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Common_regex-D2oBaSOf.js",
+      "bytes": 520,
+      "sha256": "7a3fb065977f44ee3f3ee26a5b4d0f3b91976196d097892b6d45b733f181626b",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Alert_Toast-UuDq56il.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Alert_Toast-UuDq56il.js",
+      "bytes": 169,
+      "sha256": "96597505a8c83c7b8699abe4cecde07355c971164e572aea7d5c0a8918f609cc",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/UpdatePassword-Dl2s5iIN.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\UpdatePassword-Dl2s5iIN.js",
+      "bytes": 3760,
+      "sha256": "0c2176e5d9c63093cb7302fa89915be0fa73988d2373b759d20118118ac848f5",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Main-BjUo2nK0.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Main-BjUo2nK0.js",
+      "bytes": 6791,
+      "sha256": "b9dd1694c94ad1e4564e482ba396f957e02df194ad52e4c94c1d257a70a4de7b",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/signUp-DHa9_uOZ.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\signUp-DHa9_uOZ.js",
+      "bytes": 3362,
+      "sha256": "7c14feb5ac8d4747d5def384af7b6f00db639d033b701f014abf7918db7dea83",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/find_device-BcJ1gH0C.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\find_device-BcJ1gH0C.js",
+      "bytes": 109,
+      "sha256": "28ceefeff4db64fdc1b92e7e256cbf8aebba395acc25e913e6dbdfd94464ebe3",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Login-Dne5B8dQ.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Login-Dne5B8dQ.js",
+      "bytes": 31475,
+      "sha256": "aa131ba437a546519161f5396938389370089f4c7e14eda2568a677c90f00a7b",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Modal-BH_AeTk1.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Modal-BH_AeTk1.js",
+      "bytes": 1457,
+      "sha256": "c05f0acb2aa691dc794d174992a73c52b48d3751b201ec7399a3b5dde3d49e79",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Modal-BJ9Zi-5g.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Modal-BJ9Zi-5g.js",
+      "bytes": 15960,
+      "sha256": "ce12b690d931d02e038807c45aa4ab9c12969ceaeb6f67e7863d8bcd11179d1b",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/index-DtlBr0ul.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\index-DtlBr0ul.js",
+      "bytes": 1547,
+      "sha256": "e249c35dc40543738bf1ab68e99801952e4b22d5b9da41d5d9e6c42200882614",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/NoopTransition-08aWohVv.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\NoopTransition-08aWohVv.js",
+      "bytes": 5513,
+      "sha256": "52114b1878e1b0933b20acac8a02b71bcfe710540f4171611dc6490feb3da714",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Transition-R5ZEqdhl.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Transition-R5ZEqdhl.js",
+      "bytes": 4086,
+      "sha256": "f156cb1c48571a9073eb704a1c5e40f6a202e35077bb10bf2d98d61a64e55aaf",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/setPrototypeOf-C3V6guyq.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\setPrototypeOf-C3V6guyq.js",
+      "bytes": 285,
+      "sha256": "04a5ff7c1d9993870c1dc43c89862a4e43256472b8e11b3f4bcf30d31fc476b8",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/useEventCallback-BqkJYErT.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\useEventCallback-BqkJYErT.js",
+      "bytes": 649,
+      "sha256": "39a2d13a2884f6834791031b4538615bf49dbf6c8c87e0e97862dfe58df5de28",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/removeClass-D0mFdbeO.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\removeClass-D0mFdbeO.js",
+      "bytes": 639,
+      "sha256": "b8dfef0bace607f51506a870fc6d7c8849aaa60c0bcf0b4f74538506607e6787",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Button-BuCEWVS6.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Button-BuCEWVS6.js",
+      "bytes": 1209,
+      "sha256": "1a5ff925a6fe4dabd8e6b63c4dfadab6cf09dadcf26764fa4ef5109811708037",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Button-BIF5rcmB.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Button-BIF5rcmB.js",
+      "bytes": 1042,
+      "sha256": "c0a20cc514e288c01fb86c1669b085bbdfc83ef077af36151c44b7b447f7def2",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/index-xum0f43o.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\index-xum0f43o.js",
+      "bytes": 19622,
+      "sha256": "7bfb0a3b263b45437876f0c89f52372567e9daf2ab9e880bfb01b4e9e719e7c8",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/common_Functions-o92N43gb.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\common_Functions-o92N43gb.js",
+      "bytes": 998,
+      "sha256": "c5a383716e2afb7411debeb3419413d2f92761ca06b2787ab3c4c74679ac7567",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Login1-fEuqPwC1.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Login1-fEuqPwC1.js",
+      "bytes": 23547,
+      "sha256": "dad5c156071a483dbd76bc3e610812f501a78c2e4c6c12df05caba74503a0958",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/NotificationModal-CNnKiwGw.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\NotificationModal-CNnKiwGw.js",
+      "bytes": 8347,
+      "sha256": "7009dc334e87f62c7e8ab2f090d374673d38987fda22b3382ede0c1781c35205",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Sub_Admin_Route-DUwL8mCf.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Sub_Admin_Route-DUwL8mCf.js",
+      "bytes": 8955,
+      "sha256": "bc2c383d7df60c283faf9b7477d43835b2894e709486d07ed228a4bc1890396b",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Advisory_Route-eIprV6JG.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Advisory_Route-eIprV6JG.js",
+      "bytes": 5414,
+      "sha256": "2b2b41aeea9d84a5011d47b8dffc4db27e41c61c8d72a2a87e7fafee1cfe1021",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Deactivate_Company-vahnI4Xh.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Deactivate_Company-vahnI4Xh.js",
+      "bytes": 670,
+      "sha256": "b3bccd22ec22337515c6baa750678ad04cf71f3a389d8426b9fda91ec7209072",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Not_Found-CJi96ovH.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Not_Found-CJi96ovH.js",
+      "bytes": 811,
+      "sha256": "a43d238912bd53c14dfba161e8f7346d283056b2e37a607939d9dbf9d5518ffd",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Wraper-DJwd2Xiw.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Wraper-DJwd2Xiw.js",
+      "bytes": 321855,
+      "sha256": "b1a627c7cdb31b408f061d61f04f28c27331dbab7a057f93bdb669fb3c4446e2",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/comman-sYo5PAO7.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\comman-sYo5PAO7.js",
+      "bytes": 1596,
+      "sha256": "371cd3579197aaafe60c2fa9438eb5eafce0b8bff58df7b70cd9cf043fc475e6",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/user-DfQ6iNKE.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\user-DfQ6iNKE.js",
+      "bytes": 415,
+      "sha256": "d12973a6920af477d67d5d1e4565a2d7c1d2b822b39a38e1a718952bd1597fd9",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/index-DuGmwnKD.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\index-DuGmwnKD.js",
+      "bytes": 158793,
+      "sha256": "6f58f63dfa1f1f48efa28ee3ed2aaf914605c93ee2f9c00187cca103b7fb7a1f",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/CSSTransition-Ldg8Vohx.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\CSSTransition-Ldg8Vohx.js",
+      "bytes": 2606,
+      "sha256": "1f908809cdea9fb07541cb7679253c0c00553e026d645df5f11d3f21dda36dbb",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/extends-BFqQA52f.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\extends-BFqQA52f.js",
+      "bytes": 362,
+      "sha256": "281cd1efbcdf824fc66d2f84b96e16f313a766d27811bea64c90409a7f69ae99",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/TransitionGroup-WxRmsGfA.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\TransitionGroup-WxRmsGfA.js",
+      "bytes": 2661,
+      "sha256": "ac60cf350f8e5745fbbeb98a901d91c3e207fe19eb84036d2c74f635a9c05034",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/assertThisInitialized-B9jnkVVz.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\assertThisInitialized-B9jnkVVz.js",
+      "bytes": 139,
+      "sha256": "441e60062b22fadda37aed971b549090d59dd6511279724671b551ada7177d90",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/BrokerResponseSlice-CZ6fvvnh.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\BrokerResponseSlice-CZ6fvvnh.js",
+      "bytes": 2005,
+      "sha256": "d0c1fef429caa5a5c9a2f262eca24090b740d9231982e7f73d9a588ce25fa667",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/trash-2-57469FNt.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\trash-2-57469FNt.js",
+      "bytes": 365,
+      "sha256": "01a3d98750a7e83bbbfc3a5a66cf96f7140ff3305884dc0c61d356be63e30e68",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Alice_Socket-CWotnPod.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Alice_Socket-CWotnPod.js",
+      "bytes": 43486,
+      "sha256": "b4d5fb16931c8f33d9d10085bc65531d255d976898efcd7cb6eaf345facaeab8",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/rocket-CimY2oW7.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\rocket-CimY2oW7.js",
+      "bytes": 767,
+      "sha256": "02e8db3c9d6e43a6717d6b616c0c29edd7218685870274df1a0d062aaf616d28",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/sparkles-CL9rK2eS.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\sparkles-CL9rK2eS.js",
+      "bytes": 809,
+      "sha256": "785386123b024ee822b19adade0f57785869fc7a34d28fe872b48c52d6fd45a0",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/log_with_api-CFEdEU7-.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\log_with_api-CFEdEU7-.js",
+      "bytes": 11247,
+      "sha256": "72c1fe8b44a26597e54785e1d21e5b65b447bbcab627fb057e80df376a5b06f8",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Upstox_Socket-DO9UKW4s.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Upstox_Socket-DO9UKW4s.js",
+      "bytes": 235,
+      "sha256": "27fa6b274d3840ff91711ce886bf2d2f6b0d4a965e87bad420280a6239964adc",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/GlobalBugReportModal-DyY7avRt.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\GlobalBugReportModal-DyY7avRt.js",
+      "bytes": 24830,
+      "sha256": "ed622fbf696331bad05c4e45ea1b0b7811837d59aa26dd7963ce7da04686a49a",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/x-kgHbTD4B.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\x-kgHbTD4B.js",
+      "bytes": 162,
+      "sha256": "437d64f65915e4e722f35ed408d7fa9576e3f0b15f7c00a0f037b4da00775b16",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/bug-BfUENeVM.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\bug-BfUENeVM.js",
+      "bytes": 453,
+      "sha256": "59d7b3aedb9600b7e5b1b5860bc8c45a26a29359e24c5ed53471de9c6cb725e9",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/file-text-C8KCVcX4.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\file-text-C8KCVcX4.js",
+      "bytes": 404,
+      "sha256": "8a2e4578b20e2745185f9889a72a533bc27e23dcaabace13b0c45c79f9577343",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/zap-BQGnZw3n.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\zap-BQGnZw3n.js",
+      "bytes": 161,
+      "sha256": "8385fd88c723d5f889da826493542349a25c8450d5dd6cb24e3e7f85a9a86b25",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/info-DD2wZcB-.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\info-DD2wZcB-.js",
+      "bytes": 207,
+      "sha256": "f31d3d6f8544fff850d83ad698e1c95c2b96689c7ce8779ab6a06ef6aa173d42",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/candlestick-chart-ILvw-bgw.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\candlestick-chart-ILvw-bgw.js",
+      "bytes": 411,
+      "sha256": "f5bbe93a0e9be45a46aef028a44ab16fd975f1367feb2c50959162c953f306fd",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/users-BsDqhFCX.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\users-BsDqhFCX.js",
+      "bytes": 312,
+      "sha256": "4059f8c0200b0463d786c246d370f18f1c9c85b73da4e1e04d5678d58b0c73d0",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Form-DqWVk1jH.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Form-DqWVk1jH.js",
+      "bytes": 6834,
+      "sha256": "c576bfed9391ae72bb2b4d5ae09074836604cd73f8c3f9155040e5898486c83b",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/ElementChildren-ZH1zyQ3m.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\ElementChildren-ZH1zyQ3m.js",
+      "bytes": 320,
+      "sha256": "0c378d6d5527c87980c1fcfe0f591ed37e5045c237871ef70df48511e7a22c8c",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/DashbaordMain-DLtuZ9a1.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\DashbaordMain-DLtuZ9a1.js",
+      "bytes": 33823,
+      "sha256": "e54fd1eb5ba61ea701b54676ccc254e8f49919b706d47a02f26a98c9ac10182b",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/eye-BK8T00Iz.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\eye-BK8T00Iz.js",
+      "bytes": 202,
+      "sha256": "60f6781cc053134cf611b1bef7d1c24b1fee3239fa78b1f2c8d9b9628b7d685a",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/SkeletonLoader-BvdasUmX.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\SkeletonLoader-BvdasUmX.js",
+      "bytes": 1029,
+      "sha256": "1875da6b712a85736a34c8b6a8e37669ce7c7d371f67ba5210748ad2e88ac998",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Profile-CjjDDo8O.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Profile-CjjDDo8O.js",
+      "bytes": 956,
+      "sha256": "c4e87582c4bc003b8fffb97df9940a40edf0bc97760fbcb9ce1a808239c65cdd",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Profile-pfhJr094.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Profile-pfhJr094.js",
+      "bytes": 39388,
+      "sha256": "ce2b7ccc35153c091249fa71bc19508aea58b06a087770be4db385db99f8f385",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Formik_form1-CWk0ni5z.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Formik_form1-CWk0ni5z.js",
+      "bytes": 12993,
+      "sha256": "cd20dca6a38cf924e6f5cd6aac4ae7711db8d9d5a8cfa1bebc15e6f3da494066",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/browser-image-compression-DWb96woQ.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\browser-image-compression-DWb96woQ.js",
+      "bytes": 53537,
+      "sha256": "57aa0246743080a26b9e549161cb32def855b5ba50e5a368932dafca58192450",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Table-Cj_4FSYa.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Table-Cj_4FSYa.js",
+      "bytes": 1328,
+      "sha256": "a04857e59f782cf12d65c28f4b30d35ced948611dea39e084202cdc5e18ab30d",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/ClientList-CyQkfc5N.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\ClientList-CyQkfc5N.js",
+      "bytes": 39234,
+      "sha256": "179adb1ff0e0f7d32481372ebfef7774c64eecf18f3ff2286f8f2c5eceaf6ab4",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/xlsx-D80x2pe6.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\xlsx-D80x2pe6.js",
+      "bytes": 283455,
+      "sha256": "92f8fa36b44a13b59c384ab21d61d2c02f8d9e66c06357577d8aa9a00b409ed8",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/download-BIinBrdR.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\download-BIinBrdR.js",
+      "bytes": 270,
+      "sha256": "73b2721965b1ebcbab36267c4b98a23117b6fbfd8398f52a57852f26252c203a",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/pencil-DwRsfyCX.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\pencil-DwRsfyCX.js",
+      "bytes": 206,
+      "sha256": "ffa054f294cfd0f9a7927eb7448ae57b25ca433bb3e9f9486a3ba1e586bf478e",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Add_Client-BkHiJ6pz.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Add_Client-BkHiJ6pz.js",
+      "bytes": 34795,
+      "sha256": "8f0019dc5c0b730cc3304e93185421068a2d47b43c949522a4d8ebebca720a52",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Edit_Client-tvj9xko4.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Edit_Client-tvj9xko4.js",
+      "bytes": 37037,
+      "sha256": "7d03dad3063db57b6c3cc620e947a59e91fa9b8171bf8e67c6ac4eceec3bf65d",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Sign_Up_Clients-CQH6giHM.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Sign_Up_Clients-CQH6giHM.js",
+      "bytes": 2627,
+      "sha256": "3becf5170b520d550d6ab4086be549a69561cf6fabe404132b16e257976c2f53",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Theme_Content-Cv3-i7fY.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Theme_Content-Cv3-i7fY.js",
+      "bytes": 1263,
+      "sha256": "c6a7e84dd1658eaf6e0740884b565eb53aee92034d7e1d58bfe115711a223e6a",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/FullDataTable-BJx3tb_e.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\FullDataTable-BJx3tb_e.js",
+      "bytes": 2568,
+      "sha256": "b1f004dcdc87a14281e0156fc9142957c7db9e90f669116c16730ea65142066b",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/EditSignupClients-B1BOC0sx.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\EditSignupClients-B1BOC0sx.js",
+      "bytes": 1079,
+      "sha256": "69c7b936672a329e950d81b81fd34282c37d2f340221c11204b05ca2d33fa13e",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/SignupClient_Details-CnMwaVja.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\SignupClient_Details-CnMwaVja.js",
+      "bytes": 6320,
+      "sha256": "c4257f85760068b7e40ef476dbcc75a160806f5ef56d9ad57cb838573d8c4156",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Tabs-CJS_NoBC.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Tabs-CJS_NoBC.js",
+      "bytes": 9484,
+      "sha256": "d76c46eee7f12e17cee99eca107d947914ab55aca293b3a4b9d8bce7f421d9bc",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/NavbarContext-mHMR0W1w.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\NavbarContext-mHMR0W1w.js",
+      "bytes": 2734,
+      "sha256": "0ea5c353911c4bee64c04fce40d7655ebc24c12161471b09b3f1a150aac9f53a",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Anchor-C_e3ofXv.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Anchor-C_e3ofXv.js",
+      "bytes": 657,
+      "sha256": "22b86ea7bd900f669491c3e4c3959bbf93d4cdcafad97780a47d67984cd48aa8",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/ExpiredClients-DLJgFtI_.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\ExpiredClients-DLJgFtI_.js",
+      "bytes": 6996,
+      "sha256": "1b0a7311e123e26c205571f00df370dbc8d80931f89255e2b26b6a1c20b53447",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AllSubadmin-B9Pch0NA.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AllSubadmin-B9Pch0NA.js",
+      "bytes": 6090,
+      "sha256": "d4bda221762e78316d5eba3e525da5f4ce83ecad0bbf35ef33473d819a4e4888",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/BasicDataTable-BgCMKuAa.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\BasicDataTable-BgCMKuAa.js",
+      "bytes": 2929,
+      "sha256": "c7fc43f766e287812c838570e14d20f7637ca5aef2adadf10f274d87f32681c0",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/CreateSubadminSlice-BA1Ztzt9.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\CreateSubadminSlice-BA1Ztzt9.js",
+      "bytes": 2062,
+      "sha256": "0fa6dab256f9c18a089f5491675ee66b626fa7a110eea70dd04b04b4c3b2a31c",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/HideWIthStart-DmMxVcpg.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\HideWIthStart-DmMxVcpg.js",
+      "bytes": 216,
+      "sha256": "c8f158fe0f8a040de0d68380e294a8623c87775542df5dccbd64493bc5646169",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/EditSubadmin-rRtbRGLJ.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\EditSubadmin-rRtbRGLJ.js",
+      "bytes": 15035,
+      "sha256": "74bd608229d5e4f78acace7b95c4211fedbc4375ed611681abee27a3b394fd0f",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Subadmin_Client-r_ikzrtH.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Subadmin_Client-r_ikzrtH.js",
+      "bytes": 3625,
+      "sha256": "a6fe3ad2b3369ed1303d175d1f9415b998881e330100f418515dd15f0b84d57f",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/EditSubadminClients-DmnYCOKI.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\EditSubadminClients-DmnYCOKI.js",
+      "bytes": 1550,
+      "sha256": "c88ac7194bce4e70de6af185ff88a9f216c0c1e96a3e64a7f3c9b5ab07b3d2a5",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AddSubadmin-Ct2Zk8hI.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AddSubadmin-Ct2Zk8hI.js",
+      "bytes": 11129,
+      "sha256": "0d45c01911d878387e3db91390b99935b9d47c0b7ff8b84be9f3e44962fd1454",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AllAdvisory-Dc6IwuNs.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AllAdvisory-Dc6IwuNs.js",
+      "bytes": 9926,
+      "sha256": "a5c3e445c9dd8e00a7e9b22bffe95bb1786c550fe382ab50c0d21c96f02c739b",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Badge-DUZ-_myZ.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Badge-DUZ-_myZ.js",
+      "bytes": 1051,
+      "sha256": "a7241dcb7ec73093900992bc61f6cf84265fb5c82984348fd1123cd5963c7db3",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/history-jBOEgXy9.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\history-jBOEgXy9.js",
+      "bytes": 245,
+      "sha256": "3fbaa6a66d3e3b9a678be3a3c0e1cc682c7faffb0e63704e7f472c363e19c5fe",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AddAdvisory-Del8aaVr.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AddAdvisory-Del8aaVr.js",
+      "bytes": 2537,
+      "sha256": "90a6bbcad6f760de1b3e4c2745d9d35d05698daaad0fdfb7f44f386ccf91ab83",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/StrategyCheckboxes-BMo6Xn2T.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\StrategyCheckboxes-BMo6Xn2T.js",
+      "bytes": 2331,
+      "sha256": "cd007f8b2a05696a384258c9ccbf72b0b87ac2c9101c61442f4aa00fde7a9a4e",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/EditAdvisory-BIxmaUst.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\EditAdvisory-BIxmaUst.js",
+      "bytes": 2857,
+      "sha256": "22a3481a457324bfe7dabbbaa00b722880033033152d677b2d294fb1a3232e87",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Signals-JOFDz9ka.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Signals-JOFDz9ka.js",
+      "bytes": 5185,
+      "sha256": "b4050d3fc03d199fe6bd348e38b3a413eed45398bfc6c6f8a723800f0e2fe3bd",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/SignalsDatatabel-CNdJW_oJ.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\SignalsDatatabel-CNdJW_oJ.js",
+      "bytes": 2523,
+      "sha256": "939336f0e014ccc496120fa4eb48e8c57f040772e5bbe33c0e96507931d7410b",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/GroupedSignals-BFnuZIgL.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\GroupedSignals-BFnuZIgL.js",
+      "bytes": 5194,
+      "sha256": "b584f2cc110fc75d629a0aafd0013d9d793383e8a099ae258b493cb2ad8ee805",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/SevenDaysEntryOnly-BLum-sum.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\SevenDaysEntryOnly-BLum-sum.js",
+      "bytes": 2679,
+      "sha256": "54d77b47dd6a23f2c255e1de779d9a035f3d53af987e989f14269837693c86fa",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Edit7days-D93fGvw-.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Edit7days-D93fGvw-.js",
+      "bytes": 1229,
+      "sha256": "959f46a6970417169449da9173285fdc1802d6e4e449f9839963459c6fe57e53",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/TradeExecutionReport-rztABL1t.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\TradeExecutionReport-rztABL1t.js",
+      "bytes": 2445,
+      "sha256": "ecf43e2123b04e807af885d85a53cefa14f47ea33fd8e92eaa7e5f37f73a0c6b",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/TradingStatus-DuZVz8UM.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\TradingStatus-DuZVz8UM.js",
+      "bytes": 2869,
+      "sha256": "c6570fd47fd78440dd38eab014afd10074a195f701ae9e08896e4147a27dcffb",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/TradeHistory-CyHQIHCR.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\TradeHistory-CyHQIHCR.js",
+      "bytes": 47481,
+      "sha256": "bdce362f3ab69c6fce897684b920b956320634a015a05871ba9031cd834b79c7",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/DetailsView-ClCRB7Mr.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\DetailsView-ClCRB7Mr.js",
+      "bytes": 3037,
+      "sha256": "5931ebc37736ff43adfb91b7109a145f57ab4a6e25353162f227a9170a367af0",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/ShowTradeColor-aeUY30NS.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\ShowTradeColor-aeUY30NS.js",
+      "bytes": 260,
+      "sha256": "7688c9deefbf90a986ecd073d454d6cf939ed67eddb001b93f20f3199ce65dc6",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/react-datepicker-BYZQGpRW.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\react-datepicker-BYZQGpRW.js",
+      "bytes": 155496,
+      "sha256": "474c75d6deee9967e762defe370056bc146a228f89d273962d0ded6c61a0cc9a",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/clsx-B-dksMZM.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\clsx-B-dksMZM.js",
+      "bytes": 374,
+      "sha256": "c7b843bc2bba461110e5ddf916d9c40180a383804ce73658730ec46e5196d2fd",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/floating-ui.dom-8qDlPqW_.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\floating-ui.dom-8qDlPqW_.js",
+      "bytes": 17322,
+      "sha256": "ae1df9b583ff62528a8541c2359cd50e39ce728ebaf286db2030a038b3c9f193",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AllLicence-DXtLoJDL.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AllLicence-DXtLoJDL.js",
+      "bytes": 5589,
+      "sha256": "cc1a6bddd847f8209098d77b8a6a2020f71c2ce49573731dc88f73fdf3787299",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/ExpiredLicence-Cdx9VvLG.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\ExpiredLicence-Cdx9VvLG.js",
+      "bytes": 2346,
+      "sha256": "d624f4390ed87ef9439040c1cac8ca2227c9b2bbe94f086641350fe5d54f8135",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/HelpCenter-CHp5F1Ck.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\HelpCenter-CHp5F1Ck.js",
+      "bytes": 2059,
+      "sha256": "fe06866137fb9f5c6d3b7051b7ccf4df488d692ea35513ea36c5af63ab329399",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/MsgBroadCast-BiOIrN0s.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\MsgBroadCast-BiOIrN0s.js",
+      "bytes": 3612,
+      "sha256": "8ee79416f4c936bbbfe8eb1d93ea93be93dc1b6177773460a97946ede75bbfe1",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AllService-CZ4MJJ-q.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AllService-CZ4MJJ-q.js",
+      "bytes": 10848,
+      "sha256": "4c0599641b056754942d13f544587ef6ef054dfeb6af05d1d562c2a22f386d8c",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/lodash-CMU-5hLh.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\lodash-CMU-5hLh.js",
+      "bytes": 72037,
+      "sha256": "730c8fe6dfb1b8d61df0f0580efa152af8490a7d358356f43a719262fbda91d0",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/GroupService-BDJ1GTnq.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\GroupService-BDJ1GTnq.js",
+      "bytes": 7675,
+      "sha256": "c705988c6c09d6dfa7807ee3342382dde47620ba085db51c67ecd71270e1028c",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Add_Group-C5_hhLp9.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Add_Group-C5_hhLp9.js",
+      "bytes": 6846,
+      "sha256": "e800382e7149973e5337904b09b1c40c3f5bb0ebb0a8616e738489c159c35429",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Content1-RzPkHY3U.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Content1-RzPkHY3U.js",
+      "bytes": 9199,
+      "sha256": "f1706e656e7e4bc83506f28faa4ba666e0f18a37dcb2cf7a24bb4a4db1b2c44e",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Edit_Group-BHpndZHN.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Edit_Group-BHpndZHN.js",
+      "bytes": 7978,
+      "sha256": "36ce7d1b1a39a6a997ceb59f508069a6d304e5ca44f223644cf368e7c8d51a97",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Report-Cxfl14H2.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Report-Cxfl14H2.js",
+      "bytes": 1086,
+      "sha256": "6d4444ea785259ddabcf2e14d113329a0e979ead79175b8ca8a4a7bf338b206d",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/ApiCreateInfo-BxOw1XpC.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\ApiCreateInfo-BxOw1XpC.js",
+      "bytes": 5066,
+      "sha256": "ed7b17af8cd248fb5be0b4a9393c9f38260f7e187701cb28c8b1e778c275a9ff",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AddApiCreateInfo-CEVqf3z4.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AddApiCreateInfo-CEVqf3z4.js",
+      "bytes": 2808,
+      "sha256": "b370774eb906f9195ff8da9c1348bb3ed6a3e750da7f26817199bc05e224a087",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/EditApiCreateInfo-BXamBkmp.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\EditApiCreateInfo-BXamBkmp.js",
+      "bytes": 3110,
+      "sha256": "de5ea140b0ef05748a35620f5dca852297f3b2bd8cb799207aa059f1697ab1f2",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/ReleaseUpdate-CJct2E1g.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\ReleaseUpdate-CJct2E1g.js",
+      "bytes": 30594,
+      "sha256": "b83f5d577a91a5f16eca92b6887ba360fb37a204365899c84c4f9a1354cc5234",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/ButtonBase-DTlupQis.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\ButtonBase-DTlupQis.js",
+      "bytes": 128009,
+      "sha256": "20ab942998767be11434d157d8bd35e7b1d698639a063b31b0beb1dd5c726331",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/emotion-react.browser.esm-DJ6FsDfF.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\emotion-react.browser.esm-DJ6FsDfF.js",
+      "bytes": 15996,
+      "sha256": "e82d461bac0be8a0333293acced75ec31bed52578077b0c5546ad7da01d1650d",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/index.esm-CnWBR_-m.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\index.esm-CnWBR_-m.js",
+      "bytes": 40233,
+      "sha256": "4d07c8c9da235cd5e416e7c38cde68f2e4d412bedf60a7ae2c6fa3e16c56b452",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/MenuItem-CzA1bhim.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\MenuItem-CzA1bhim.js",
+      "bytes": 4061,
+      "sha256": "73abc30465bdc4b416e21fbc72ebdb3b07a793ef8365cf1578c297d957d154d7",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Button-5gG3Y5P4.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Button-5gG3Y5P4.js",
+      "bytes": 7994,
+      "sha256": "cd2229e6be5585692a67ed03fa8b91565a43d05215001c29a51fbc40ec94c09d",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Chip-eVke0lRe.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Chip-eVke0lRe.js",
+      "bytes": 12387,
+      "sha256": "bf5f3b1bec03d60d3c345d8aba8f497ea945bcdc5f6cc7d87384c9836d97222e",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/globe-BcbH9w7e.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\globe-BcbH9w7e.js",
+      "bytes": 496,
+      "sha256": "8df447bb3d020167a22f74fac229b931c0c5acc067571587087f591b9a657fdd",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/trending-up-DgwZUxOZ.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\trending-up-DgwZUxOZ.js",
+      "bytes": 212,
+      "sha256": "9639e1d601044c65685e9c9953cce68a8e7c8da4e3b86236a4fbce14e8f01bdd",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/shield-alert-sYaSc-3d.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\shield-alert-sYaSc-3d.js",
+      "bytes": 241,
+      "sha256": "b94f33dbbdbce9862b3035ccd9ac55e1d2cd235c9191069046d7dd0cce5eaa70",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/calendar-BOylemj9.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\calendar-BOylemj9.js",
+      "bytes": 325,
+      "sha256": "716d8e150773aa7033157093b7af90e3c3c47631cf351f5c9a4376bf82651df2",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/clock-CwufVK2c.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\clock-CwufVK2c.js",
+      "bytes": 186,
+      "sha256": "50513ba112965b81af11301c3d8f1a4409f8b80454a9fb3c7dc1c989ba6d1690",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/check-circle-2-3270y81Q.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\check-circle-2-3270y81Q.js",
+      "bytes": 233,
+      "sha256": "c44df0cbbf38e7dcf3d1197691db87cd6139e0a129c5c45678a7a3a908aca5aa",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/plus-Cn3Pu_M8.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\plus-Cn3Pu_M8.js",
+      "bytes": 161,
+      "sha256": "01912c9ef0af523052550ce10ddaf4896f2f1fc59b39a207c1f6a7135d18b33f",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/System-CLBFZU1j.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\System-CLBFZU1j.js",
+      "bytes": 434096,
+      "sha256": "265de5091e6d52675fad2f761f72f299134e61624ee33217520fc7e358c40e65",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/react-select.esm-CixO8Cw6.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\react-select.esm-CixO8Cw6.js",
+      "bytes": 62606,
+      "sha256": "b8029a7bb94bed8f987e6b881806658d412eb7b73bd0f95a2b1e0a15ca83f68a",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/send-CBq2DeoG.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\send-CBq2DeoG.js",
+      "bytes": 203,
+      "sha256": "486158a0aa2ef18f1e05c40840f09e68c9de9b797ed11a09564cb41289a5ab28",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/rotate-ccw-BQiB1Wwy.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\rotate-ccw-BQiB1Wwy.js",
+      "bytes": 207,
+      "sha256": "59f3ef15418321ddc4c6cffc468201770765cf503d5b5ffd1423760c34d78c48",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/copy-DRpDCssa.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\copy-DRpDCssa.js",
+      "bytes": 318,
+      "sha256": "235eafe8ad88cc815960957c55558cc4126bf64041ffffc0c4132efe5ef0ebcb",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/chevron-down-WkjjMziP.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\chevron-down-WkjjMziP.js",
+      "bytes": 135,
+      "sha256": "684fd8f8b46c18e4c1a1828ac067572b2622b8efc5cb7aa999c54012a4606967",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/upload-CphOm9SC.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\upload-CphOm9SC.js",
+      "bytes": 265,
+      "sha256": "159a809850784c00ea5beacc4a3bf01e36906b15c6d5f25cfbec11153d1d63b7",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AllStrategy-uq2JZvJv.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AllStrategy-uq2JZvJv.js",
+      "bytes": 10193,
+      "sha256": "e71440f8f2f405ed9dd7640387c291b5bd7b324ae7697a7a34d4de885a818ca3",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AddStrategy-C_gnrvII.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AddStrategy-C_gnrvII.js",
+      "bytes": 4572,
+      "sha256": "cda3297bfd946ab07a2fb767345e519386650ea20e1ef4c7f4eb206936732eb6",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AddStraegyNormal-CAZ8fFj4.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AddStraegyNormal-CAZ8fFj4.js",
+      "bytes": 2704,
+      "sha256": "a51e4c0b45cda1aa9fa1b7cae0db0a915970d243c28fef032828cfa7aa8c387f",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/EditStrategy-C-ez7Mi4.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\EditStrategy-C-ez7Mi4.js",
+      "bytes": 6019,
+      "sha256": "0d7eded91f9246c038ae90f28709253102fa8ef2ef21444a0244f431818d8c35",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/EditStrategyNormal-DORDArNP.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\EditStrategyNormal-DORDArNP.js",
+      "bytes": 3148,
+      "sha256": "1b4c40e6497f722e8f7d1818c11c4bed484baa922f356aad25e6b8bb6d05e662",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Opation_Chain-Cug5CVhc.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Opation_Chain-Cug5CVhc.js",
+      "bytes": 1325,
+      "sha256": "2899f254f4548c673bcc33e843eaf020ccbb59083c88c9907aa6255331da0caa",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Opation_Chain-7B0_LvJD.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Opation_Chain-7B0_LvJD.js",
+      "bytes": 61153,
+      "sha256": "da1ab021176f3e7ad66d664195cd994e79b2db28cc6cd13272aeec3fd7b339dc",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Option_Chain_Slice-B_pGRlLi.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Option_Chain_Slice-B_pGRlLi.js",
+      "bytes": 2901,
+      "sha256": "df55f5643f2ca2d770b5c88f5fdf65029428ac2de9d251a30707c6707b75dc37",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Open_Positions-BZ9rS7cK.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Open_Positions-BZ9rS7cK.js",
+      "bytes": 23366,
+      "sha256": "36ae7ee8361311bedfecae956c880240b72562f479a4bc48dcd5259e887a2753",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/trending-down-BcZxidvC.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\trending-down-BcZxidvC.js",
+      "bytes": 215,
+      "sha256": "1b578e649dabdeaebb7444cc026de46da73ca2c0f4a6648125c5ded19fbc5ef2",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/TradePage-C5_ph-Mk.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\TradePage-C5_ph-Mk.js",
+      "bytes": 31552,
+      "sha256": "a0efe66c76cd2fe87197c4d9756794c168ffa117e8189b811dea7f1ec71edc68",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/CreateStrategy-BO9AUrTC.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\CreateStrategy-BO9AUrTC.js",
+      "bytes": 35869,
+      "sha256": "0a9145e4947930cf71ffd4f65b8bb6e029f0c49a56036d2410b8ff3151ea43da",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Row-DCT3CG0q.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Row-DCT3CG0q.js",
+      "bytes": 1147,
+      "sha256": "2566139230a94c991c58719aec8ca128264eadb64825d7e98016e9ede9d8799b",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AllMakeStrategy-BWaiRLF3.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AllMakeStrategy-BWaiRLF3.js",
+      "bytes": 6618,
+      "sha256": "ec3506d1c2caf0b1b6a38d1368a87214d55735173ed976af28c57e3ada26fc8c",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/EditMakeStrategy-CvtLtz3-.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\EditMakeStrategy-CvtLtz3-.js",
+      "bytes": 36785,
+      "sha256": "8b2671b4c2dcd11eaa2ab429e1b3b2a383a201e9389dd982895a303d2b2fc03e",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AddStrategyToClients-DOiZJUj1.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AddStrategyToClients-DOiZJUj1.js",
+      "bytes": 2460,
+      "sha256": "5a20fa882f0c76870ae6c59a43126c7706612e83ac6bb05adba3f82ea98c1b4f",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Broker_info-Bnmt5Ztw.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Broker_info-Bnmt5Ztw.js",
+      "bytes": 36585,
+      "sha256": "06db6c0817c67e2e5804f49e7cfbbe94bc76121700850f455b2f030b07ea2f6c",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Faq-DSFXy59i.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Faq-DSFXy59i.js",
+      "bytes": 4038,
+      "sha256": "cfc32a2d57c8a19556d622fce23c8122b494487aa18b701d6b78697dec7562f9",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Starclients-u2G0hTl4.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Starclients-u2G0hTl4.js",
+      "bytes": 38672,
+      "sha256": "4a488405701aedc18b5aeb3284ab6463fef22827c43752eda2e410d4f17745d8",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/ReferralPage-BFUEhUbm.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\ReferralPage-BFUEhUbm.js",
+      "bytes": 9971,
+      "sha256": "78ca83aede794b7a9c68e693bc9f8fa20680dffd0c31ddff746d24efefb2e8b5",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/index-CYabHW9R.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\index-CYabHW9R.js",
+      "bytes": 9122,
+      "sha256": "32106d76a991f9e87a519c806c5d0bfbf5e4e39c8e950febe7ecb372338442ac",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Plans-B6AEmS8I.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Plans-B6AEmS8I.js",
+      "bytes": 8757,
+      "sha256": "a4a80bd465fe3016ca168b0e02dfaaf88f4d5b48b43724be42a424390fde57b8",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/styled-components.browser.esm-DjIsndOI.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\styled-components.browser.esm-DjIsndOI.js",
+      "bytes": 25884,
+      "sha256": "8f2eed8bb7b0daba50d16ce5fe924ba54e0ad8169b655f08bb7fc5644e0a347a",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Addplan-Dqhuea2D.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Addplan-Dqhuea2D.js",
+      "bytes": 2897,
+      "sha256": "d4df4c142e4d9b3c07ea653eba9774b99ae5d5f9a37b48a8b98df8d8f104f0ef",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/OrderHistory-Ck8cvBZN.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\OrderHistory-Ck8cvBZN.js",
+      "bytes": 16417,
+      "sha256": "7c573ad8402a43869ef431e34920d4dc5063f14ce4c6b75c54378e9dce29b9e8",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Settings-BMuKNL36.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Settings-BMuKNL36.js",
+      "bytes": 40925,
+      "sha256": "e587071e1c63237094d5bb68c3a27d8866711cf59083fa0e4d2c8428234273d3",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Holdings-5XIjomJG.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Holdings-5XIjomJG.js",
+      "bytes": 17935,
+      "sha256": "b7b8806bf06fd8c68575b5ef731181f2f1debb37c242eb05a54b28b528d0964c",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Footer-BHOMiMaN.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Footer-BHOMiMaN.js",
+      "bytes": 1044,
+      "sha256": "9727b956fc3d404573961519e9512f543e514bd2cb682abc675aec41d70115b2",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/client_ip-CEQHapJm.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\client_ip-CEQHapJm.js",
+      "bytes": 82559,
+      "sha256": "dccd2f672f59133870f7df6a05d141ad95b5c0302a629575502e680ad8f614c7",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/IPBilling-DOCB4o0Z.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\IPBilling-DOCB4o0Z.js",
+      "bytes": 5298,
+      "sha256": "2fe9dad6ab3159df48ab322dd8eea069bf059d987d925a10447706dc42c5ff5b",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/BrokerResponse-DdeFb32_.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\BrokerResponse-DdeFb32_.js",
+      "bytes": 26169,
+      "sha256": "739189cb7bd8c6cd2272fb7ed8796d5af2812b873f1d80e499d1c1c29d07ae2a",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/index-BlkD4FX4.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\index-BlkD4FX4.js",
+      "bytes": 2870,
+      "sha256": "42aaf95cd1813515b30360d462b6c880ad7dfac54e9d7493a9421b5ff492c692",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/ReportBug-BePR9iVo.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\ReportBug-BePR9iVo.js",
+      "bytes": 35365,
+      "sha256": "f4e7c80c90a7ec39230417dcdeb5c5a01acd8e1dd84803daaad8639f633f3a77",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Trendlyne-CFU-b1Jm.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Trendlyne-CFU-b1Jm.js",
+      "bytes": 27644,
+      "sha256": "7d47c64cde1ff4e05a52c1cbeadf4916819ac51de5935f819883499b02bc280e",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/IpAllocations-DzvqQWeD.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\IpAllocations-DzvqQWeD.js",
+      "bytes": 3839,
+      "sha256": "b7bba06fcf6283f135fb835a349056a6bd9193436b4841a4ced563274736c36c",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Dashboard-CAuL3tfb.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Dashboard-CAuL3tfb.js",
+      "bytes": 3191,
+      "sha256": "1924bd246ebc17016e5b2a20c21a67e34adf55cbaa2f248063b589bce94e8c09",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Admins-xElukr28.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Admins-xElukr28.js",
+      "bytes": 20366,
+      "sha256": "8af149509a2e683cf98fcf08de23d798d2a1e6448d4c6f08c5e24956fdfedf35",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/refresh-ccw-OwJZYsyN.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\refresh-ccw-OwJZYsyN.js",
+      "bytes": 328,
+      "sha256": "2ef2716ea6bf7bc46b6716c3543fc447e5de20b2ca33112a866bbac9dfdcd333",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/folder-plus-CsLRektp.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\folder-plus-CsLRektp.js",
+      "bytes": 355,
+      "sha256": "52c7ac38554b35ca039947c3a20c60b4186030c029ea8e62da3f12570bdd9fb1",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AllPanelsViews-BJjpGHjP.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AllPanelsViews-BJjpGHjP.js",
+      "bytes": 8534,
+      "sha256": "0ef79c6f07c0443c610db8be9e079075a67ecc0fcf625bd04ebcc8b01a0bd298",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/History-BYfbWHyU.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\History-BYfbWHyU.js",
+      "bytes": 6079,
+      "sha256": "ca25d67a2caf05fe914e04d0cfa58298544371656aff9004d6095e055f6a150c",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Support-B5CgsyUd.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Support-B5CgsyUd.js",
+      "bytes": 172,
+      "sha256": "248f99b7a33a9d5e8d7e221536deea7e4adb379cbb26f6c6f0c4745f2e3d4516",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/CompanyTheme-C7rriIng.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\CompanyTheme-C7rriIng.js",
+      "bytes": 4769,
+      "sha256": "2bb25e44f6c9e3077465a2fdb6d1e379b229d6429ec425049338906085d25961",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Profile-Nnd5Y_un.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Profile-Nnd5Y_un.js",
+      "bytes": 956,
+      "sha256": "c4e87582c4bc003b8fffb97df9940a40edf0bc97760fbcb9ce1a808239c65cdd",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AllPermitions-BiWUSBgQ.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AllPermitions-BiWUSBgQ.js",
+      "bytes": 26344,
+      "sha256": "0b17c0aba2564485de8acf1194bba54fab720c2768b4216e8c75f2326d0042ab",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AdminHelps-CrG8FDbs.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AdminHelps-CrG8FDbs.js",
+      "bytes": 1865,
+      "sha256": "a756aff812743cc2eddbd93d61b9a5ed68948185f018d4fcbd6449cf1e3113a9",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/ClientsList-Cs7lX5bi.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\ClientsList-Cs7lX5bi.js",
+      "bytes": 6824,
+      "sha256": "8adc3abead27e73065394eb165b6d7204b047d57cb0951e23b0afdf05a6826bd",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/SubAdminList-C-qwUdbL.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\SubAdminList-C-qwUdbL.js",
+      "bytes": 3726,
+      "sha256": "319edc8d6778c8581773145782622b2f7debf009b15a441db197531fb98af2cf",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Queryupdate-DSzNTSJ5.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Queryupdate-DSzNTSJ5.js",
+      "bytes": 252,
+      "sha256": "cc5214617c4c2409585773180a06e2620a3f718986b1512c5cdc18867ab133e3",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/ApiCreateInfo-BHZs-1ce.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\ApiCreateInfo-BHZs-1ce.js",
+      "bytes": 6086,
+      "sha256": "10b88059bd6b6c3a8abdc528bdd52d71b1a73fabbc85f2019d0819d3ae540dbf",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AddApiCreateInfo-7F77uStm.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AddApiCreateInfo-7F77uStm.js",
+      "bytes": 2934,
+      "sha256": "b8c0b7cf8bef34ebf472210a7cc18d4d20d66f3e8dc4761d0e6e5711ab0e0c79",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/EditApiCreateInfo-CabH6TFU.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\EditApiCreateInfo-CabH6TFU.js",
+      "bytes": 3253,
+      "sha256": "b72180517b21245a31950e8d9cd9d24d4e1153c42c596e6148315398583df936",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/AddPanel-Cg6KHOIB.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\AddPanel-Cg6KHOIB.js",
+      "bytes": 6389,
+      "sha256": "b3612771297920f3a37c30703cbb325b6750fd3a0afe0de1560ff480159dd2ad",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/EditPanel-CnTI0J_-.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\EditPanel-CnTI0J_-.js",
+      "bytes": 8223,
+      "sha256": "37778799904257304d1a9e63277598feb4540b3f9d891556eac3d417553ed1f3",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Signal-BdIzny5M.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Signal-BdIzny5M.js",
+      "bytes": 7968,
+      "sha256": "fd9cda21edb2dac2cce71f8e8a57edbad5b9a3bfca24b407d3d446ea00bd25ab",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/BackupSignal-02XvawRA.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\BackupSignal-02XvawRA.js",
+      "bytes": 2559,
+      "sha256": "bfa7d318646d9adaaf4009cecc7ddc6c1e2cab39f31153f8c4317ef2774df2a0",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/EditClients-sO35JGCr.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\EditClients-sO35JGCr.js",
+      "bytes": 3683,
+      "sha256": "50e26425f2c0f116987709a6cf6cd4ed0107c67a60e1d425ef306b2ddc19ae46",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Faq-CcT_TLPy.js",
+      "error": "URLError: <urlopen error [WinError 10060] A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond>"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Broker-WZZlTKlK.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Broker-WZZlTKlK.js",
+      "bytes": 4127,
+      "sha256": "f4e3287f8aeccd134b7e212dd05ce2e516cf126f57e264af22152b3a2158b6ab",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Recevied-CbjrqCp3.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Recevied-CbjrqCp3.js",
+      "bytes": 2704,
+      "sha256": "54fb120e20661f831ecd7f859aca2f6e0a9001a3123b4b3a4ea4ae10fa843e40",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Information-mjmcJkRy.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Information-mjmcJkRy.js",
+      "bytes": 11110,
+      "sha256": "1cc3c876d09f2c90e4487226a2ce233578b26c42dcbbc187c49f25e35de606d0",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/chatbot-D9UZBWWu.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\chatbot-D9UZBWWu.js",
+      "bytes": 2810,
+      "sha256": "198222687ad587f57388cbf3ba072e1debfebd2aa334bcdc31cf23de46c6c817",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/qtyupdate-BBWFF5jV.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\qtyupdate-BBWFF5jV.js",
+      "bytes": 15224,
+      "sha256": "145259e3fb528ef40be48ce9744244e066415049873d83b1d3b9f062334cd32c",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Clients-C5MxFCcl.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Clients-C5MxFCcl.js",
+      "bytes": 4247,
+      "sha256": "f79eeb8d92d96ce2f0fa30d45b02cbc368e1d76abeba7a1f99d7c4729f2bdf18",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Alicetokens-B-aw7pfa.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Alicetokens-B-aw7pfa.js",
+      "bytes": 2116,
+      "sha256": "89cafb5dc09e0ebb9d201e1fc7023cdc221ad9205b4466b00748b7ee809e360e",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/TwoFAManagement-BRwDpNAJ.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\TwoFAManagement-BRwDpNAJ.js",
+      "bytes": 6675,
+      "sha256": "d9ebecca7a4cac9f088b720be68022c158592344c82bc38026c8e2d45b5f9c2e",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/SystemSettings-BdcTZIdZ.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\SystemSettings-BdcTZIdZ.js",
+      "bytes": 2067,
+      "sha256": "93165a798bd4ddf5d3cc0a2637e475b6fa5f6c4320c5a58c9c65726698934238",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/PanelData-B924higQ.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\PanelData-B924higQ.js",
+      "bytes": 3673,
+      "sha256": "9b36dd55185d4905c4cbd402bd444b2cf732e5ae97aa29f0ba060bf6a3da5c3a",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/BrokerResponses-CuYKZNEb.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\BrokerResponses-CuYKZNEb.js",
+      "bytes": 31803,
+      "sha256": "610b1436ae9fa1cb858f0011fc1219298dd23b887a0643d83f494023c8594eb2",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/CentralSocketMonitor-Cx7QD6A6.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\CentralSocketMonitor-Cx7QD6A6.js",
+      "bytes": 20447,
+      "sha256": "c81ee9337a610dd0cdb61eaa3f094f0a497c0f8860dc7b85b8a0cdd7aae4aae6",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/bn.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/des.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/md5.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/sha.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/hash.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/lib/elliptic.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/asn1.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/lib/_stream_readable.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/lib/_stream_writable.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/lib/_stream_duplex.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/lib/_stream_transform.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/lib/_stream_passthrough.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/lib/internal/streams/end-of-stream.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/lib/internal/streams/pipeline.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/readable-stream/readable.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/readable-stream/writable.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/readable-stream/duplex.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/readable-stream/transform.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/readable-stream/passthrough.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/process/browser.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/v1.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/v3.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/v4.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/v5.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/nil.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/version.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/validate.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/stringify.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/parse.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/rng.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/v35.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/sha1.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/regex.js",
+      "error": "HTTPError: HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Dashboard-DDVHOx5g.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Dashboard-DDVHOx5g.js",
+      "bytes": 17985,
+      "sha256": "93161852ba83ff902271f5e16e3786d7f49190b9a47e046cf3a06edf1cf5cff6",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Signals-DEbntCHe.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Signals-DEbntCHe.js",
+      "bytes": 24471,
+      "sha256": "e244e5776a6c4b083995c592fa66aa60748992c2915064c168580f3e61e80b69",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Tradingstatus-DTLU3Vs9.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Tradingstatus-DTLU3Vs9.js",
+      "bytes": 6257,
+      "sha256": "4d4a282b4fd8a56f544ff3e811e053cb20e2af7c34f6e3e1d5606d3505d90518",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Profile-DQQc8MiZ.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Profile-DQQc8MiZ.js",
+      "bytes": 948,
+      "sha256": "c27c68efc928e6924c300734958302027963f5b95621b8f9e10f3b1605f2a535",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/BrokerResponse-CwvfmgW3.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\BrokerResponse-CwvfmgW3.js",
+      "bytes": 59093,
+      "sha256": "338eb7254d7082a0c005bd1b95418f97fd94c73897c8d8db91049abc35903eb4",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/TradeHistory-Ci7l1jGT.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\TradeHistory-Ci7l1jGT.js",
+      "bytes": 22248,
+      "sha256": "bffc407242229061e3502c21ed5f21bce1ebfc1595cf020e9e0142cc418db77c",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/ApiCreateInfo-5zSJSvGS.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\ApiCreateInfo-5zSJSvGS.js",
+      "bytes": 7565,
+      "sha256": "0c6a6dd617244026105eba34a43b4bf8b1433c81665fa5335a0d9b87e8103925",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/HelpCenter-D9bzln0j.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\HelpCenter-D9bzln0j.js",
+      "bytes": 5990,
+      "sha256": "5a805c15a578504666e9323d35522dda45ac8f809fb3d9668f19d0ae0de250c7",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/StrategyDesc-CphR5Sui.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\StrategyDesc-CphR5Sui.js",
+      "bytes": 29570,
+      "sha256": "dafb4ea6d22646bc7bd5f5816bc3174cac43345166d2bbfae887b064ac75f822",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Opation_Chain-BOw-48q1.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Opation_Chain-BOw-48q1.js",
+      "bytes": 1325,
+      "sha256": "2899f254f4548c673bcc33e843eaf020ccbb59083c88c9907aa6255331da0caa",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/ReferralPage-CRITf8Ch.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\ReferralPage-CRITf8Ch.js",
+      "bytes": 29132,
+      "sha256": "ec2f9318aaf9113f5df3bce7acb3e39e21227d63bdfa26a713498355ea738faf",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Userplan-CqOSQvdB.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Userplan-CqOSQvdB.js",
+      "bytes": 5738,
+      "sha256": "46a3146e2eab71a559a381082298987f292abd1a8055efd14b1d023f7b266c3e",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Kotakneo-CkjtuBxd.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Kotakneo-CkjtuBxd.js",
+      "bytes": 5704,
+      "sha256": "f6025ff071edaef020c3d80dbc464b7c894400a1413f3488defe7a2fdd76a08b",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Dashboard-Co_sbgB2.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Dashboard-Co_sbgB2.js",
+      "bytes": 775,
+      "sha256": "de4a7c4aabcb0a1a0a76f52b9e43f991c8b90e8008122c42ad9fdd23994d595f",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Profile-BEBOGfWt.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Profile-BEBOGfWt.js",
+      "bytes": 956,
+      "sha256": "54a3e548009c6c410d4449380cde3a5026d6ebd260088ed21d3b82180bad8a07",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/ClientList-HBiUOLVj.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\ClientList-HBiUOLVj.js",
+      "bytes": 14718,
+      "sha256": "12a992c5e72a1753b8b7a3f9c0c1fa2952ef636e79f18fe9bf59956b2e5fdf8f",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/userSlice-ChvCjWzb.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\userSlice-ChvCjWzb.js",
+      "bytes": 1895,
+      "sha256": "7304507b3696009ed18e21aa3d915b7d85028995106d6d959d5600abf4a2c706",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Add_Client-CXy_6qzf.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Add_Client-CXy_6qzf.js",
+      "bytes": 32206,
+      "sha256": "6df07a0e386fe571bc58b5a565d41775878d43344a372000ae692c65fd089748",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Edit_Client-DJ5ICQGp.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Edit_Client-DJ5ICQGp.js",
+      "bytes": 36493,
+      "sha256": "7cff5547c5c7c59d578c3279297fc1882183812c0d146406faf681ba8babcc2a",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Signals-3X7PuLAV.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Signals-3X7PuLAV.js",
+      "bytes": 2064,
+      "sha256": "5b4fb0985a15596e6606dfbb2e2fe555a06a137190be1e17af0af13b54ddc12f",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/TradeHistory-DDn-yVYr.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\TradeHistory-DDn-yVYr.js",
+      "bytes": 26629,
+      "sha256": "2c73b0cac7420762df4cff7481316562ea96db3b8f34f6c043fba563b33d82d5",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Tradingstatus-AdSQQZSf.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Tradingstatus-AdSQQZSf.js",
+      "bytes": 4024,
+      "sha256": "fcda11ddc9ac4e092d8e802d686240473723920b4dfc0e0a735702956600a748",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/HelpCenter-DaOx1_HE.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\HelpCenter-DaOx1_HE.js",
+      "bytes": 1568,
+      "sha256": "2b97cb0dc74c6fe93d4c91098fcf66c24aab50228da3f8e5f09751190a9553cf",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://software.masterresearch.co.in/assets/js/Dashboard-BbXqTdcX.js",
+      "path": "C:\\Users\\Anwit AI\\AppData\\Local\\Temp\\opencode\\masterresearch-static\\assets\\Dashboard-BbXqTdcX.js",
+      "bytes": 910,
+      "sha256": "840bbe0bc22cf7717df58510adbf21adc690c5acdbe4b25c9f1e98c06708b575",
+      "status": 200,
+      "content_type": "text/javascript"
+    }
+  ]
+}
